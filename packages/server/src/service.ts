@@ -1,4 +1,4 @@
-import { access, readFile } from 'node:fs/promises'
+import { access } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import {
   MutateEnvelopeSchema,
@@ -28,6 +28,7 @@ import type { IndexDb } from './db'
 import { WriteError, errCode, errMsg } from './errors'
 import { FileIO, type RenameFn } from './file-io'
 import { KeyedQueue } from './queue'
+import { readFailDetail, readTextRetrying } from './transient'
 import { VaultIndex, emptyChange, mergeChange, type ChangeSet, type SyncMode } from './vault-index'
 import { WORKSPACE_FILE, readWorkspace, serializeWorkspace } from './workspace'
 
@@ -431,10 +432,10 @@ export class Service {
     if (!row) return fail('实体已不存在，或 id 现在有重复')
     let raw: string
     try {
-      raw = await readFile(join(this.root, row.path), 'utf8')
+      raw = await readTextRetrying(join(this.root, row.path), row.path)
     } catch (e) {
-      this.noteDirty(row.path) // 索引里的路径已经过期（被移动 / 删除）：让对账尽快追上
-      return fail(`文件 ${row.path} 读取失败（可能刚被移动或删除，稍后重试）：${errCode(e) ?? errMsg(e)}`)
+      this.noteDirty(row.path) // 索引里的路径可能已经过期（被移动 / 删除）：让对账尽快追上
+      return fail(readFailDetail(row.path, e))
     }
     const diskRev = revOfRaw(raw)
     let cur: AnyEntity
@@ -519,9 +520,9 @@ export class Service {
       if (this.idx.db.rowsById(id).some((r) => r.status === 'ok')) return { result: { id, ok: false, reason: 'exists' }, cs: emptyChange() }
       let raw: string
       try {
-        raw = await readFile(join(this.root, t.trash), 'utf8')
+        raw = await readTextRetrying(join(this.root, t.trash), t.trash)
       } catch (e) {
-        return fail(`读不到 ${t.trash}（可能已被移走或清空）：${errCode(e) ?? errMsg(e)}`)
+        return fail(readFailDetail(t.trash, e, '回收站文件'))
       }
       let cur: AnyEntity
       try {
@@ -554,10 +555,10 @@ export class Service {
       if (!row) return fail('实体已不存在，或 id 现在有重复')
       let raw: string
       try {
-        raw = await readFile(join(this.root, row.path), 'utf8')
+        raw = await readTextRetrying(join(this.root, row.path), row.path)
       } catch (e) {
         this.noteDirty(row.path)
-        return fail(`文件 ${row.path} 读取失败：${errCode(e) ?? errMsg(e)}`)
+        return fail(readFailDetail(row.path, e))
       }
       const diskRev = revOfRaw(raw)
       if (diskRev !== rev) {

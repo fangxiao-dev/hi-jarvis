@@ -221,7 +221,7 @@ POST /api/mutate
 
 ## 阶段 5 · 接 Hermes（旁路）
 
-1. `D:\hermes\.env` 开 `API_SERVER_ENABLED=true` + `API_SERVER_KEY`，并设 `API_SERVER_CORS_ORIGINS=http://localhost:5173`（**不配 CORS 浏览器直连会全被拦**）。
+1. `<HERMES_HOME>\.env` 开 `API_SERVER_ENABLED=true` + `API_SERVER_KEY`，并设 `API_SERVER_CORS_ORIGINS=http://localhost:5173`（**不配 CORS 浏览器直连会全被拦**）。
 2. 前端指令栏：`POST http://127.0.0.1:8642/v1/runs`，带当前 widget 上下文；订阅 `GET /v1/runs/{id}/events`（SSE）显示执行过程。
 3. Hermes 侧写入**不直接碰文件**，调 `POST /api/mutate`——这样它和前端共用同一套 Zod 校验和写入器，写不出前端渲染不了的东西。
 4. 主动巡检：cron 读 `/api/snapshot` 做每日汇总。

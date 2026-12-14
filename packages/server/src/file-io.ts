@@ -3,14 +3,12 @@ import { mkdir, open, readdir, rename as fsRename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { WriteError, errCode, errMsg } from './errors'
 import { KeyedQueue, sleep } from './queue'
+import { BACKOFF_MS, TRANSIENT } from './transient'
 import type { ChangeSet, VaultIndex } from './vault-index'
 
 export type RenameFn = (from: string, to: string) => Promise<void>
 
-/** rename 失败后的退避（ms）。共 1 + 5 次尝试，合计等待约 1.2s——Obsidian / 杀毒 / 云盘的占用通常几百毫秒内释放。 */
-const BACKOFF_MS = [40, 80, 160, 320, 640]
-/** 只有「资源暂时被占」才值得重试；ENOENT / EXDEV / ENOSPC 重试没有意义。 */
-const TRANSIENT = new Set(['EBUSY', 'EPERM', 'EACCES', 'EAGAIN', 'EMFILE', 'ENFILE'])
+// rename 的退避（BACKOFF_MS）和「哪些错误值得重试」（TRANSIENT）在 transient.ts，读原文共用同一套。
 const BACKUP_KEEP_DAYS = 14
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)

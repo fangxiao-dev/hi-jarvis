@@ -10,7 +10,7 @@
 
 | 项 | 实际行为（出处） |
 |---|---|
-| 监听 | `vault.config.json` 的 `host`（只能是 `127.0.0.1` / `localhost` / `::1`，默认 `127.0.0.1`）与 `port`（默认 `4700`）。`config.ts` |
+| 监听 | `vault.config.json` 的 `host`（只能是 `127.0.0.1` / `localhost` / `::1`，默认 `127.0.0.1`）与 `port`（默认 `4700`）。可选 `indexPath`：派生索引 SQLite 的**文件**路径，相对路径同 `vault` 一样相对配置文件所在目录（不是 cwd）；不写 = `<vault>/.index/index.db`。vault 在云盘同步目录时把它指到同步目录之外（云盘不看 `.gitignore`，会扫描/锁 SQLite）。配置 schema 是 strict 的，唯一例外是 `"//"` 键（字符串或字符串数组，只当注释、被忽略）。`config.ts` |
 | Host 校验 | 有 `Host` 头且不匹配 `localhost` / `127.0.0.1` / `[::1]`（可带端口）→ `403 forbidden_host`。`app.ts` |
 | Origin 校验 | 有 `Origin` 头且其 hostname 不是上述回环名 → `403 forbidden_origin`；解析不了的 Origin 也拒。**没有 `Origin` 头的请求放行**（curl、同源 GET）。 |
 | 关闭中 | `svc.closed` 后所有请求 → `503 closing`（先于 Host 校验）。 |
@@ -124,7 +124,7 @@ restore 的失败形态（全是逐项结果，整批其余项照常）：
 1. **逐项、按请求顺序**执行，**不是事务**：成功的已落盘、失败的没落盘；单项意外异常只折成该项的 `write_failed`。
 2. 同一 id 的写入进同一条队列（`id:<id>`），不同 id 互不阻塞；队列里**重读磁盘**再比 rev。
 3. 写盘：先把原文追加到 `.backup/YYYY-MM-DD.jsonl`（`{path, content, ts}`，fsync；备份失败 = 不写）→ 同目录 `<原文件>.<8位>.tmp` → fsync → rename。
-   rename 只对 `EBUSY/EPERM/EACCES/EAGAIN/EMFILE/ENFILE` 退避重试（40/80/160/320/640 ms，共 6 次尝试），其余错立即放弃；放弃时原文不动、临时文件保留。新建没有原文，不备份；stale 不备份。备份保留 14 天。
+   rename 只对 `EBUSY/EPERM/EACCES/EAGAIN/EMFILE/ENFILE` 退避重试（40/80/160/320/640 ms，共 6 次尝试），其余错立即放弃；放弃时原文不动、临时文件保留。**读原文**（update / drop / restore 读 `_trash/` / discard，以及读 `workspace.json`）走**同一套**退避（`transient.ts`）：文件被杀毒 / 云盘 / 编辑器以 `FileShare=None` 独占时 `readFile` 报 `EBUSY`，通常几百毫秒内释放，所以在同一次请求内等一等再失败。读失败的 `detail` 区分两种：`ENOENT` →「找不到了（可能刚被移动或删除）」；`EBUSY/EPERM/EACCES` →「正被别的程序占用…文件还在、没有被改动」。新建没有原文，不备份；stale 不备份。备份保留 14 天。
 4. 先同步索引，再发事件；**整个请求最多发一个事件**（见 §4），带本次 `mutationId`。
 5. drop 的部分失败：`status:dropped` 已落盘、但移入 `_trash` 失败 → 报 `write_failed`（`detail` 写明文件仍在 `tasks/…`）。快照里该 task 会是 `status:"dropped"`，**必须按快照重新对账，不能只回滚乐观状态**。
 6. drop（或外部删掉 task 文件）之后，引用它的子项 `parent` 由服务端置空——走同一写入器（有备份、有事件）。**它不出现在 `results` 里**，只体现在事件的 `changed` 里；仅当子项磁盘上的 `parent` 仍是被删 id 时才改。
@@ -244,7 +244,7 @@ data: {"changed":[{"id":"t1","rev":"88aa…8899"}],"removed":[]}
 | 200 + 逐项失败 | 不抛（与 `Adapter` 文件头约定一致），调用方须逐项看 `ok` / `reason`。 |
 | `groupBy` | web 的 `DimKey = 'thread' \| 'due'`；服务端 `groupBy` 只认 `"thread"`。用 `"due"` 去 `PUT` 会 `400`；磁盘上 `workspace.json` 里写 `"due"` 会让整份 config 回落默认并在 `errors` 里报 `invalid`。 |
 | SSE | 用 `EventSource` + `onmessage`，与服务端「纯 `data:` 帧、无 `event:` 名」匹配；非 JSON 帧被忽略（注释 / 心跳本来就不触发 `onmessage`）。 |
-| `subscribe` 错误 | `onerror` 只回调、不区分原因；服务关闭和恢复期间的重连行为未做浏览器实测。重连成功后应重拉 snapshot。 |
+| `subscribe` 错误 | `onerror` 每次失败都回调（`sync.ts` 据此更新顶栏连接状态）。**纯网络断连**：浏览器自己每 3s 重试（`readyState=CONNECTING`），成功后再触发 `onopen`。**`/api/events` 返回非 200**（502 / 503 `closing`）：规范规定 `readyState=CLOSED`、**永不重试**——`httpAdapter.subscribe` 在 `onerror` 里识别 CLOSED，自己 `close()` 并按 1s、2s、4s… 封顶 15s 退避重新 `new`；连续失败 20 次 `onGiveUp`，之后靠 15s 轮询兜底（标签页回到前台会重订）。重连成功后 `onOpen` → 整体重取 snapshot。**经 Vite 开发代理时**，后端被杀**不会**关掉已建立的 SSE（实测 `readyState` 一直是 1、没有 error），只有取数请求会 502：所以连接状态还看「最近一次取快照是否成功」，取数从失败里恢复时重新订阅。 |
 | Snapshot 类型 | web 的 `Snapshot` 与服务端扁平结构逐字段一致（`rev` 平铺，`workspace:{config,rev}`，`errors[]`）。 |
 | `filter.thread` | web 声明 `thread?: string`，服务端允许 `string \| null \| 省略`：服务端读出 `null` 时 web 类型不覆盖。 |
 

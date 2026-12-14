@@ -9,6 +9,7 @@ import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { overwriteStale, resolveStale, undoRecord } from '@/data/commit'
 import { counts, useFeedback, type ItemRecord } from '@/data/feedbackStore'
+import { STALE_DRAWER_HINT, STALE_DRAWER_NOTE, STALE_KEEP, STALE_OVERWRITE } from '@/data/staleCopy'
 import { NORMALIZED_DETAIL, normalizedShort } from '@/domain/describe'
 
 function ItemStatus({ item, recordId }: { item: ItemRecord; recordId: string }) {
@@ -23,14 +24,14 @@ function ItemStatus({ item, recordId }: { item: ItemRecord; recordId: string }) 
       return <Badge variant="blocked">失败</Badge>
     case 'stale':
       return item.resolved ? (
-        <Badge variant="muted">{item.resolved === 'theirs' ? '已采用对方的版本' : '已覆盖'}</Badge>
+        <Badge variant="muted">{item.resolved === 'theirs' ? '已保留文件里的版本' : '已覆盖'}</Badge>
       ) : (
         <span className="flex gap-1">
           <Button size="xs" variant="outline" className="h-5" onClick={() => resolveStale(recordId, item.id, 'theirs')}>
-            用对方的
+            {STALE_KEEP}
           </Button>
           <Button size="xs" variant="outline" className="h-5" onClick={() => void overwriteStale(recordId, item.id)}>
-            覆盖
+            {STALE_OVERWRITE}
           </Button>
         </span>
       )
@@ -87,7 +88,10 @@ export function CommitDrawer() {
                       </div>
                     )}
                     {it.state === 'stale' && !it.resolved && (
-                      <div className="text-xs text-warn">这条在别处被改过 —— 已显示对方的版本，你的改动没有写入。</div>
+                      <div className="text-xs text-warn">
+                        {STALE_DRAWER_NOTE}
+                        <span className="mt-0.5 block text-dim">{STALE_DRAWER_HINT}</span>
+                      </div>
                     )}
                     {it.undoError && <div className="text-xs break-words text-danger">撤销失败：{it.undoError}</div>}
                   </li>

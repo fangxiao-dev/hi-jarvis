@@ -23,7 +23,8 @@
  * ── 已实现的对账规则 ──
  *  1. 乐观态是 syncStore.pending 叠加层，不是对 recs 的覆盖。回滚 = 删 pending，不会碰到随后进来的外部编辑。
  *  2. 确认（ok）：写入 recs + 删 pending 是同一次 set()，不闪回。
- *  3. stale：不重试、不覆盖。recs 采纳服务端给的当前内容（默认就是「用对方的」），用户可以点「覆盖」基于 currentRev 重发。
+ *  3. stale：不重试、不覆盖。recs 采纳服务端给的当前内容（默认就是「保留文件里的」），用户可以点「用我的覆盖」基于 currentRev 重发。
+ *     文案见 staleCopy.ts：toast 用磁盘上现在的标题，同一条用固定 id 去重。
  *  4. write_failed / exists：回滚这一项，其余项照常确认。批量不是事务，所以「部分成功」是一等结果。
  *  5. 传输失败：整批回滚，并重取快照（我们不知道服务端到底写没写）。drop 的 write_failed 也重取：
  *     它可能是「status 已改成 dropped、文件没挪走」的半成功，必须按快照对账。
@@ -32,7 +33,7 @@
  *  8. normalized:true（原文件不是规范格式，被整体整理了）记在 ItemRecord 上，并在 toast / 抽屉里显示。
  *
  * ── 尚未做 ──
- *  - stale 的合并策略只有「用对方的 / 覆盖」两个，没有字段级三方合并。
+ *  - stale 的合并策略只有「保留文件里的 / 用我的覆盖」两个，没有字段级三方合并。
  *  （已做）撤销 drop 会把被服务端置空 parent 的子项挂回去：drop 时在 ItemRecord.orphans 里记下它们，撤销时跟在 restore 后面发 parent patch。
  */
 import { validateNewEntity } from '@itinerary/schema/browser'
@@ -42,6 +43,7 @@ import { AdapterError } from './adapter'
 import { counts, useFeedback, type CommitRecord, type ItemRecord, type RecordKind } from './feedbackStore'
 import { getDisplayedView, getDisplayedWorkspace, useSync, WORKSPACE_ID, type PendingItem, type SettleOutcome } from './syncStore'
 import { fetchSnapshot, markMutationSettled, rememberMutation, requestResync } from './sync'
+import { STALE_KEEP, STALE_OVERWRITE, failToastId, staleToastCopy, staleToastId } from './staleCopy'
 import { describePatch, describeWorkspace, normalizedShort, NORMALIZED_DETAIL } from '@/domain/describe'
 import type { Entity, EntityKind, MutateItem, MutateResult, Patch, RenumberReport, Task, Trashed, WorkspaceConfig } from '@/domain/types'
 
@@ -434,14 +436,21 @@ function announce(r: CommitRecord, input: CommitInput) {
   }
   const it = r.items[0]
   if (it.state === 'stale') {
-    toast.error('这条在别处被改过', {
-      description: `「${it.title}」已显示对方的版本，你这次的改动没有写入。`,
+    // 标题要取**磁盘上现在的**（settle 已把服务端给的当前内容并入 recs），不是发请求时手里的旧标题——
+    // 否则 toast 写旧名字、列表已经是新名字，对不上。
+    const now = (useSync.getState().recs.get(it.id)?.data as { title?: string } | undefined)?.title ?? it.title
+    const copy = staleToastCopy(now, it.diff)
+    toast.error(copy.title, {
+      id: staleToastId(it.id), // 同一条连续冲突：替换而不是叠一摞
+      description: copy.description,
       duration: 15000,
-      cancel: { label: '用对方的', onClick: () => resolveStale(r.id, it.id, 'theirs') },
-      action: { label: '覆盖', onClick: () => void overwriteStale(r.id, it.id) },
+      // 文字多：按钮换到下一行，别把文字挤成窄条。sonner 自己的样式不在 @layer 里，会压过普通 utility，所以 min-w 要加 !
+      classNames: { description: 'whitespace-pre-line', toast: 'flex-wrap', content: 'min-w-[15rem]!' },
+      cancel: { label: STALE_KEEP, onClick: () => resolveStale(r.id, it.id, 'theirs') },
+      action: { label: STALE_OVERWRITE, onClick: () => void overwriteStale(r.id, it.id) },
     })
   } else {
-    toast.error('写入失败，已回滚', { description: `「${it.title}」：${it.detail ?? '未知错误'}`, duration: 10000 })
+    toast.error('写入失败，已回滚', { id: failToastId(it.id), description: `「${it.title}」：${it.detail ?? '未知错误'}`, duration: 10000 })
   }
 }
 

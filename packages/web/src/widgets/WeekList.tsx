@@ -15,6 +15,7 @@ import { WidgetFrame } from './WidgetFrame'
 import type { WidgetProps } from './types'
 import { useDndUi } from '@/components/dnd/context'
 import { DraggableTask, DropZone, SortableTask } from '@/components/dnd/DropZone'
+import { HiddenHint } from '@/components/HiddenHint'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { weekDemote } from '@/data/actions'
@@ -208,7 +209,17 @@ export function WeekList({ cfg }: WidgetProps) {
 
   const sz = { kind: 'static' as const, doOn: null, scope }
   return (
-    <WidgetFrame cfg={cfg} count={count} filterLabel={filterLabelOf(view, cfg)} sub={`${tw} · ${md(weekStart(tw))}–${md(weekEnd(tw))}${hiddenN ? ` · ${hiddenN} 条在已隐藏主题里` : ''}`}>
+    <WidgetFrame
+      cfg={cfg}
+      count={count}
+      filterLabel={filterLabelOf(view, cfg)}
+      sub={
+        <>
+          {tw} · {md(weekStart(tw))}–{md(weekEnd(tw))}
+          <HiddenHint count={hiddenN} />
+        </>
+      }
+    >
       <div className="p-body">
         {body}
         <Collapsible open={nextOpen} onOpenChange={setNextOpen} className="mt-1 border-t border-dashed border-line pt-1">

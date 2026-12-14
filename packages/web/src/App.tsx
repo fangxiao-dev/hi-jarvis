@@ -3,9 +3,9 @@ import { Command as CommandIcon } from 'lucide-react'
 import { useEffect } from 'react'
 import { CommandPalette } from '@/components/CommandPalette'
 import { CommitDrawer } from '@/components/CommitDrawer'
+import { ConnectionStatus } from '@/components/ConnectionStatus'
 import { ErrorsBadge } from '@/components/ErrorsBadge'
 import { Button } from '@/components/ui/button'
-import { adapter } from '@/data'
 import { fetchSnapshot, SNAPSHOT_KEY, startRealtime } from '@/data/sync'
 import { useWorkspaceConfig } from '@/data/hooks'
 import { useSync } from '@/data/syncStore'
@@ -33,7 +33,7 @@ export default function App() {
       <header className="sticky top-0 z-30 flex min-w-0 flex-wrap items-center gap-2.5 border-b border-line bg-panel/95 px-page-x py-1.5 backdrop-blur max-sm:gap-1.5 max-sm:px-2">
         <div className="font-semibold whitespace-nowrap">
           日程工作台
-          <small className="ml-1.5 text-xs font-normal text-faint">{adapter.kind === 'mock' ? 'mock 数据' : 'live'}</small>
+          <ConnectionStatus />
         </div>
         <ViewTabs />
         <div className="min-w-0 flex-1" />

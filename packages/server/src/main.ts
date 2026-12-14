@@ -22,7 +22,7 @@ function listen(app: { fetch: (req: Request) => Response | Promise<Response> }, 
 async function main(): Promise<void> {
   const cfg = loadConfig()
   if (!existsSync(join(webDist, 'index.html'))) console.warn('前端还没构建，先在仓库根目录运行 pnpm build（开发时可使用 pnpm dev）')
-  const srv = await createServer({ vault: cfg.vault })
+  const srv = await createServer({ vault: cfg.vault, ...(cfg.indexPath ? { indexPath: cfg.indexPath } : {}) })
   let http: Server
   try {
     http = await listen(srv.app, cfg.host, cfg.port)

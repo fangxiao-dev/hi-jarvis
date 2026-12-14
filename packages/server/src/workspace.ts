@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { WorkspaceConfigSchema, revOfRaw, type SnapshotError, type WorkspaceConfig } from '@itinerary/schema'
 import { errCode } from './errors'
+import { readTextRetrying } from './transient'
 
 /** vault 里没有（或坏了）workspace.json 时给的默认布局。形状照原型：只有 spans + columns，没有 x/y。 */
 export const DEFAULT_WORKSPACE: WorkspaceConfig = {
@@ -36,7 +36,7 @@ export interface WorkspaceState {
 export async function readWorkspace(root: string): Promise<WorkspaceState> {
   let raw: string
   try {
-    raw = await readFile(join(root, WORKSPACE_FILE), 'utf8')
+    raw = await readTextRetrying(join(root, WORKSPACE_FILE), WORKSPACE_FILE)
   } catch (e) {
     if (errCode(e) === 'ENOENT') return { config: structuredClone(DEFAULT_WORKSPACE), rev: revOfRaw(''), raw: null }
     throw e

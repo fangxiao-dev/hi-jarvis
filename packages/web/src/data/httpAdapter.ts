@@ -6,7 +6,9 @@
  *    400 的 issues[] 说明是哪一项哪个字段不合法；404 的 ids[] 是不存在的 id。
  *  - 200 + 逐项失败（stale / write_failed / exists）不抛，调用方逐项看。
  *  - SSE：EventSource + onmessage。服务端只发纯 `data:` 帧；心跳是注释，不会触发 onmessage。
- *    EventSource 自己会重连，每次重连成功都会再触发 onopen —— 调用方据此整体重取 snapshot。
+ *    纯网络断连时 EventSource 自己每 3s 重连，每次重连成功都会再触发 onopen —— 调用方据此整体重取 snapshot。
+ *    但 /api/events 一旦返回非 200，EventSource 直接进 readyState=CLOSED、**永不重试**（规范如此）：
+ *    subscribe 在 onerror 里识别 CLOSED，自己 close() 并带退避重新 new（见 subscribe）。
  *
  * fetch / EventSource 可注入，测试用。默认走同源 /api（Vite 把它代理到 127.0.0.1:4700）。
  */
@@ -25,7 +27,13 @@ export interface HttpAdapterOptions {
   base?: string
   fetch?: typeof fetch
   EventSource?: typeof EventSource
+  /** SSE 进入 CLOSED 后自己重连的退避：1s、2s、4s… 封顶 maxMs；连续失败超过 maxAttempts 次放弃（onGiveUp）。 */
+  reconnect?: { baseMs?: number; maxMs?: number; maxAttempts?: number }
 }
+
+/** EventSource.CLOSED。写成常量：测试里注入的假 EventSource 没有静态常量。 */
+const ES_CLOSED = 2
+const DEFAULT_RECONNECT = { baseMs: 1000, maxMs: 15_000, maxAttempts: 20 }
 
 async function errorFrom(res: Response): Promise<AdapterError> {
   let text = ''
@@ -79,23 +87,56 @@ export function createHttpAdapter(opts: HttpAdapterOptions = {}): Adapter {
     async putWorkspace(req) {
       return read(await doFetch(`${base}/api/workspace`, json('PUT', req)), PutWorkspaceResultSchema, 'PUT /api/workspace')
     },
-    subscribe({ onEvent, onOpen, onError }) {
+    subscribe({ onEvent, onOpen, onError, onGiveUp }) {
       const ES = opts.EventSource ?? EventSource
-      const es = new ES(`${base}/api/events`)
-      es.onopen = () => onOpen?.()
-      es.onerror = () => onError?.() // EventSource 自己会重连；重连成功后会再触发 onopen
-      es.onmessage = (m) => {
-        let raw: unknown
-        try {
-          raw = JSON.parse(m.data)
-        } catch {
-          return
+      const { baseMs, maxMs, maxAttempts } = { ...DEFAULT_RECONNECT, ...opts.reconnect }
+      let es: EventSource | null = null
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let stopped = false
+      let failures = 0 // 连续「进了 CLOSED」的次数；一次 onopen 清零
+
+      const connect = () => {
+        const cur = new ES(`${base}/api/events`)
+        es = cur
+        cur.onopen = () => {
+          failures = 0
+          onOpen?.()
         }
-        const r = ServerEventSchema.safeParse(raw)
-        if (r.success) onEvent(r.data)
-        else console.warn('[httpAdapter] 忽略不符合契约的 SSE 帧', r.error.message)
+        cur.onerror = () => {
+          if (stopped || es !== cur) return
+          onError?.()
+          // CONNECTING：浏览器自己在重试（纯网络断连，每 3s 一次），重连成功会再触发 onopen —— 不插手。
+          // CLOSED：规范规定 /api/events 返回**非 200**（Vite 代理连不上后端的 502、服务关闭窗口里的 503 closing）
+          // 时 EventSource 直接放弃、永不重试 —— 我们接手：自己关掉，退避后重新 new。
+          if (cur.readyState !== ES_CLOSED) return
+          cur.close()
+          es = null
+          failures++
+          if (failures > maxAttempts) {
+            onGiveUp?.()
+            return
+          }
+          timer = setTimeout(connect, Math.min(baseMs * 2 ** (failures - 1), maxMs))
+        }
+        cur.onmessage = (m) => {
+          let raw: unknown
+          try {
+            raw = JSON.parse(m.data)
+          } catch {
+            return
+          }
+          const r = ServerEventSchema.safeParse(raw)
+          if (r.success) onEvent(r.data)
+          else console.warn('[httpAdapter] 忽略不符合契约的 SSE 帧', r.error.message)
+        }
       }
-      return () => es.close()
+
+      connect()
+      return () => {
+        stopped = true
+        clearTimeout(timer)
+        es?.close()
+      }
     },
   }
 }

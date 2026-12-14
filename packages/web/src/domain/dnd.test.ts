@@ -38,6 +38,16 @@ describe('planDrop：跨区（改 do_on / status）', () => {
     expect(patchOf(p, 'a')).toMatchObject({ do_on: null, status: 'todo' })
   })
 
+  it('待定区内排序：blocked / doing（待定现在也收它们）换顺序时 status 不被抹成 todo', () => {
+    const v = world(mk('a', { status: 'blocked', rank: 9 }), mk('b', { status: 'doing', rank: 8 }), mk('s', { rank: 3 }))
+    for (const id of ['a', 'b']) {
+      const p = planDrop(v, id, { zone: zone('someday', null, ['s']), overId: 's', place: 'before' })
+      expect(patchOf(p, id)).toHaveProperty('rank')
+      expect(patchOf(p, id)).not.toHaveProperty('status')
+      expect(patchOf(p, id)).not.toHaveProperty('do_on')
+    }
+  })
+
   it('逾期 → 今日：do_on 改成今天（= 「放今天」），逾期项只在被拖时才改数据', () => {
     const v = world(mk('o', { do_on: '2026-12-10', rank: 9 }))
     const p = planDrop(v, 'o', { zone: zone('today', TODAY, []), overId: null, place: 'after' })
