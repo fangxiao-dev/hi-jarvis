@@ -1,4 +1,5 @@
 {
+  "//": "indexPath（可选，不写 = <vault>/.index/index.db）：vault 放在云盘同步目录（OneDrive / Dropbox / 坚果云…）时，把它指到同步目录之外，例如 C:/Users/你/AppData/Local/itinerary/index.db——云盘不看 .gitignore，会去扫描/锁 SQLite 文件（含 -wal / -shm）。相对路径相对本文件所在目录。索引可随时删除重建。要启用就加一行 \"indexPath\": \"...\"。",
   "vault": "D:/path/to/your/vault",
   "host": "127.0.0.1",
   "port": 4700

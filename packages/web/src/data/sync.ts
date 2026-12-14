@@ -4,11 +4,15 @@
  *   - SSE：按 rev 去重；自己的 mutationId 也**不整个忽略**——事件里有自己没发过的 id（重编号 / 孤儿清理）、
  *     或自己的 id 在响应对账后 rev 仍不同 → 重取；removed 同理
  *   - 重连：onOpen 每次都整体重取（断线期间的事件不补发；首次连接也要——快照请求和 SSE 订阅之间有一个空窗）
+ *   - 连接状态（connStore）：onOpen / onError / onGiveUp 如实记下，顶栏指示读它。取快照失败也算一路信号——
+ *    Vite 代理在后端被杀后不会关掉已建立的 SSE（readyState 仍是 1、没有 error），只有取数请求会 502；
+ *    取数从失败里恢复时重新订阅一条新的 SSE（旧的可能是死连接）。EventSource 进 CLOSED 后的退避重连在 httpAdapter。
  *   - 兜底轮询：服务端有两类变化**不会**推事件，只能靠重取：workspace.json 的外部修改、
  *     以及「新放进来一个本来就非法的文件」（可见集合没变，只有 errors[] 变）。
  */
 import type { QueryClient } from '@tanstack/react-query'
 import { adapter } from './index'
+import { useConn } from './connStore'
 import { useSync } from './syncStore'
 import type { ServerEvent } from '@/domain/types'
 
@@ -20,10 +24,24 @@ export function bindQueryClient(c: QueryClient) {
   qc = c
 }
 
+/** startRealtime 登记的「重新订阅」。取数从失败恢复后要用它：见 fetchSnapshot。 */
+let reconnectRealtime: (() => void) | null = null
+
 /** Query 的 queryFn。startSeq 必须在发请求之前取——之后发生的本地写要能让这份快照里对应条目作废。 */
 export async function fetchSnapshot() {
   const startSeq = useSync.getState().seq
-  const snap = await adapter.getSnapshot()
+  let snap
+  try {
+    snap = await adapter.getSnapshot()
+  } catch (e) {
+    useConn.getState().setFetchOk(false) // 取不到数据 = 连接状态指示要如实变（SSE 本身可能还「看起来」开着，见 connStore）
+    throw e
+  }
+  const wasFailing = !useConn.getState().fetchOk
+  useConn.getState().setFetchOk(true)
+  // 取数从失败里恢复了：服务回来了。这期间那条 SSE 不可信（代理 / 中间层可能留着一条死连接，readyState 仍是 1），
+  // 重新订阅一条新的——成功 open 后会再重取一次快照，对账不会丢。
+  if (wasFailing) reconnectRealtime?.()
   useSync.getState().mergeSnapshot(snap, startSeq)
   return { fetchedAt: Date.now(), errors: snap.errors }
 }
@@ -68,19 +86,43 @@ export function handleServerEvent(ev: ServerEvent) {
 }
 
 export function startRealtime(): () => void {
-  const off = adapter.subscribe({
-    onEvent: handleServerEvent,
-    onOpen: () => requestResync(),
-  })
+  let off: (() => void) | null = null
+  const conn = useConn.getState()
+  conn.reset()
+
+  /** （重新）订阅实时通道。重连、断线重来、放弃后回到前台，都走这里。 */
+  const connect = () => {
+    off?.()
+    useConn.getState().setSse('connecting')
+    off = adapter.subscribe({
+      onEvent: handleServerEvent,
+      onOpen: () => {
+        useConn.getState().setSse('open')
+        requestResync() // 断线期间的事件不补发 + 首次连接前的空窗：每次 open 都整体重取
+      },
+      // 之前这里根本没传 onError：断线对用户全程静默。不在这里重连（adapter 负责），只如实记下。
+      onError: () => useConn.getState().setSse('error'),
+      onGiveUp: () => useConn.getState().setSse('gaveUp'),
+    })
+  }
+  reconnectRealtime = connect
+  connect()
 
   const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible'
   const poll = setInterval(() => visible() && requestResync(), POLL_MS)
-  const onVisible = () => visible() && requestResync()
+  const onVisible = () => {
+    if (!visible()) return
+    requestResync()
+    if (useConn.getState().sse === 'gaveUp') connect() // 放弃重连后，人回到这个标签页 = 再试一次
+  }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
 
   return () => {
-    off()
+    off?.()
+    off = null
+    if (reconnectRealtime === connect) reconnectRealtime = null
     clearInterval(poll)
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
+    useConn.getState().reset()
   }
 }

@@ -120,9 +120,11 @@ export function planDrop(v: View, activeId: string, target: DropTarget): DropPla
   // ── 字段：do_on / status ──
   const patch: Patch = {}
   if (t.do_on !== doOn) patch.do_on = doOn
-  // 认领 / 分诊：inbox 被放进任何非收件箱的区，就是「看过了」→ todo。待定区本身就是 status todo。
+  // 认领 / 分诊：inbox 被放进任何非收件箱的区，就是「看过了」→ todo。
   if (kind !== 'inbox' && t.status === 'inbox') patch.status = 'todo'
-  if (kind === 'someday' && t.status !== 'todo') patch.status = 'todo'
+  // 从日程里退回待定 = 清空 do_on，doing / blocked 也写成 todo。但**已经在待定里的**（do_on 空）只是在区内换顺序：
+  // 待定现在收 todo / doing / blocked（安全网），拖一下排序不能悄悄把 blocked / doing 抹成 todo——那是丢信息。
+  if (kind === 'someday' && t.status !== 'todo' && t.do_on !== null) patch.status = 'todo'
 
   // ── rank：看屏幕上相邻的两张 ──
   const sib = (target.zone.ids ?? []).filter((id) => id !== t.id && v.taskById.has(id))

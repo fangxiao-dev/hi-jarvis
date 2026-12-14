@@ -16,7 +16,13 @@ export interface SubscribeHandlers {
   onEvent: (e: ServerEvent) => void
   /** 连接（重新）建立。重连时调用方应当整体重取 snapshot——断线期间的事件不会补发。 */
   onOpen?: () => void
+  /**
+   * 连接出错（每次失败都会来一次，包括浏览器自己在重试期间）。实现负责重连，调用方只用它来**说真话**：
+   * 连接状态指示、「断线了」的提示。不要在这里重连。
+   */
   onError?: () => void
+  /** 实现把重连次数用完、放弃了。调用方只能靠轮询兜底；之后需要重连就重新 subscribe。 */
+  onGiveUp?: () => void
 }
 
 export interface Adapter {

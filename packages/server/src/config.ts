@@ -7,13 +7,23 @@ import { StartupError, errMsg } from './errors'
 const ConfigFileSchema = z.strictObject({
   /** vault 目录；相对路径相对于配置文件所在目录。 */
   vault: z.string().min(1),
+  /**
+   * 派生索引（SQLite）的**文件**路径；相对路径同样相对配置文件所在目录（不是 cwd）。
+   * 不写 = `<vault>/.index/index.db`（行为不变）。vault 放在云盘同步目录时指到同步目录之外：云盘不看 .gitignore，
+   * 会去扫描 / 锁 SQLite 文件。索引永远可丢弃（ADR-0005），换位置只是下次启动重建一次。
+   */
+  indexPath: z.string().min(1).optional(),
   /** 只允许回环地址：本服务没有认证。 */
   host: z.enum(['127.0.0.1', 'localhost', '::1']).default('127.0.0.1'),
   port: z.number().int().min(1).max(65535).default(4700),
+  /** JSON 没有注释：`"//"` 键只用来在配置里写说明，内容被忽略（vault.config.example.json 用它）。 */
+  '//': z.union([z.string(), z.array(z.string())]).optional(),
 })
 
 export interface ServerConfig {
   vault: string
+  /** 已解析成绝对路径；没配置 = undefined（createServer 用默认的 `<vault>/.index/index.db`）。 */
+  indexPath?: string
   host: string
   port: number
   configPath: string
@@ -46,6 +56,8 @@ export function loadConfig(argv = process.argv.slice(2), env = process.env): Ser
   if (!r.success) {
     throw new StartupError(`配置 ${configPath} 不合法：${r.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('；')}`)
   }
-  const { vault, host, port } = r.data
-  return { vault: isAbsolute(vault) ? vault : resolve(dirname(configPath), vault), host, port, configPath }
+  const { vault, indexPath, host, port } = r.data
+  const here = dirname(configPath)
+  const abs = (p: string) => (isAbsolute(p) ? p : resolve(here, p))
+  return { vault: abs(vault), ...(indexPath ? { indexPath: abs(indexPath) } : {}), host, port, configPath }
 }

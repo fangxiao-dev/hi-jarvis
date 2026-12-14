@@ -10,6 +10,7 @@ import type { WidgetProps } from './types'
 import { DraggableTask } from '@/components/dnd/DropZone'
 import { TaskZoneList } from '@/components/dnd/TaskZoneList'
 import { GroupHead } from '@/components/GroupHead'
+import { HiddenHint } from '@/components/HiddenHint'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -66,7 +67,12 @@ export function TodayList({ cfg }: WidgetProps) {
         cfg={cfg}
         hero
         count={`${open.length} 项待办`}
-        sub={`${md(today)} ${wdName(today)}${hiddenN ? ` · ${hiddenN} 条在已隐藏主题里` : ''}`}
+        sub={
+          <>
+            {md(today)} {wdName(today)}
+            <HiddenHint count={hiddenN} />
+          </>
+        }
         filterLabel={filterLabel}
         actions={
           <DropdownMenu>
