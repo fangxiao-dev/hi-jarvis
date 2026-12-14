@@ -1,0 +1,2843 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日程工作台 · 前端原型 v0.12</title>
+<style>
+:root{
+  --bg:#0e1014; --panel:#15181e; --panel2:#1a1e26; --line:#242934; --line2:#2f3542;
+  --fg:#e4e7ec; --dim:#8a92a1; --faint:#5a6271;
+  --accent:#7c8cff; --ok:#3ecf8e; --warn:#e8a64a; --danger:#f0605b;
+  --work:#5b9cff; --personal:#f0a35e; --side:#a78bfa;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+[hidden]{display:none !important}
+body{background:var(--bg);color:var(--fg);
+  font:13.5px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  overflow-x:hidden;min-width:0}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}
+input{font:inherit;color:inherit}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#2a3039;border-radius:5px}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:7px 14px;background:rgba(21,24,30,.96);border-bottom:1px solid var(--line);min-width:0}
+.brand{font-weight:600;white-space:nowrap}
+.brand small{color:var(--faint);font-weight:400;margin-left:6px;font-size:11px}
+.tabs{display:flex;gap:2px;min-width:0}
+.tab{padding:3px 11px;border-radius:5px;color:var(--dim);white-space:nowrap}
+.tab:hover{color:var(--fg);background:var(--panel2)}
+.tab.on{color:var(--fg);background:#262c3a}
+.spacer{flex:1 1 0;min-width:0}
+.today-lbl{color:var(--dim);font-size:12px;white-space:nowrap}
+.kbd{border:1px solid var(--line2);border-radius:5px;padding:2px 8px;color:var(--dim);font-size:11.5px;white-space:nowrap}
+.kbd:hover{color:var(--fg);border-color:var(--accent)}
+
+/* ---------- layout ---------- */
+/* bottom clearance = FAB height (46) + its bottom offset (18) + breathing room, so the last card can scroll above the FAB */
+:root{--fab-clear:calc(46px + 18px + 56px)}
+#main{max-width:960px;margin:0 auto;padding:12px 14px calc(var(--fab-clear) + env(safe-area-inset-bottom,0px));min-width:0}
+#main.cal{max-width:1360px}
+#main.wide{max-width:1560px}
+/* workspace layout: column count / widths come from the workspace config (JS sets grid-template-columns inline) */
+.ws{min-width:0}
+.col{min-width:0}
+.ws-wide{display:grid;gap:14px;align-items:start}
+
+.widget{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:12px;min-width:0}
+.widget.hero{border-color:#353c6a;box-shadow:inset 3px 0 0 var(--accent)}
+.wh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-bottom:1px solid var(--line);min-width:0}
+.wh h2{margin:0;font-size:13px;font-weight:600;white-space:nowrap}
+.hero .wh h2{font-size:17px;letter-spacing:.2px}
+.wh .sub{color:var(--faint);font-size:11.5px;min-width:0}
+.wh .count{color:var(--dim);font-size:11.5px;background:var(--panel2);border-radius:9px;padding:0 7px}
+.wh .btns{display:flex;gap:6px;align-items:center;margin-left:auto}
+.hbtn{font-size:11.5px;color:var(--dim);border:1px solid var(--line2);border-radius:5px;padding:1px 8px;white-space:nowrap}
+.hbtn:hover{color:var(--fg);border-color:var(--accent)}
+.ctxbtn{opacity:.4;transition:opacity .15s}
+.widget:hover .ctxbtn,.ctxbtn:focus{opacity:.95}
+.ctxbtn:hover{opacity:1;color:var(--accent);border-color:var(--accent)}
+.wb{padding:5px 6px 6px;min-width:0}
+.evstrip{display:flex;gap:6px;align-items:center;padding:5px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim);min-width:0}
+.evstrip b{color:var(--fg);font-weight:500;overflow-wrap:anywhere}
+
+.sec{margin:2px 0 6px}
+.sec-h{display:flex;align-items:center;gap:6px;padding:4px 8px 2px;font-size:11.5px;color:var(--dim);letter-spacing:.3px;min-width:0}
+.sec-h b{color:var(--fg);font-weight:600}
+.sec-h .hint{color:var(--faint)}
+
+.overdue{border-color:#5a4220}
+.overdue .wh h2{color:var(--warn)}
+.overdue-box{background:var(--panel);border:1px solid #4a3a22;border-left:3px solid var(--warn);border-radius:6px;margin-bottom:10px;min-width:0}
+.overdue-box .sec-h{color:var(--warn);padding-top:6px}
+
+/* ---------- zones / drag ---------- */
+.zone{position:relative;min-height:26px;border-radius:5px;min-width:0}
+.zone.hot{background:rgba(124,140,255,.10);outline:1px dashed var(--accent);outline-offset:-1px}
+.dropline{position:absolute;pointer-events:none;background:var(--accent);border-radius:2px;box-shadow:0 0 6px var(--accent);z-index:5}
+.empty{color:var(--faint);font-size:12px;padding:4px 8px;pointer-events:none}
+.gh{display:flex;gap:8px;align-items:baseline;padding:3px 8px 0;font-size:11.5px;color:var(--dim);pointer-events:none}
+.gh b{color:var(--fg);font-weight:600}
+.gh .tag{color:var(--accent)}
+.zone.daygrp{padding-bottom:2px;border-top:1px solid #1d2129}
+.zone.daygrp.istoday .gh b{color:var(--accent)}
+
+/* ---------- cards ---------- */
+.card{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:4px 8px;margin:1px 0;min-width:0;
+  border:1px solid transparent;border-radius:4px;cursor:grab;position:relative}
+.card:hover{background:#1c2029;border-color:var(--line)}
+.card.dragging{opacity:.35}
+.card .t{flex:1 1 9em;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.hero .card{padding:7px 10px;font-size:14.5px}
+.card.st-done .t{color:var(--faint);text-decoration:line-through}
+.card.st-done{opacity:.75}
+.card.flash{animation:flash 2s ease-out}
+@keyframes flash{0%,60%{background:rgba(124,140,255,.30);border-color:var(--accent)}100%{background:transparent;border-color:transparent}}
+.dot{width:6px;height:6px;border-radius:50%;flex:none;position:relative;background:var(--line2)}
+.dot::before{content:"";position:absolute;left:-6px;right:-6px;top:-8px;bottom:-8px}
+.dot[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:-4px;bottom:14px;white-space:nowrap;
+  background:#252b38;color:var(--fg);border:1px solid var(--line2);border-radius:4px;padding:2px 7px;font-size:11.5px;z-index:40;pointer-events:none}
+.chip{font-size:10.5px;border-radius:3px;padding:0 5px;line-height:16px;white-space:nowrap;flex:none;border:1px solid var(--line2);color:var(--dim)}
+.chip.doing{color:#7fb0ff;border-color:#2f4a7a}
+.chip.blocked{color:var(--danger);border-color:#6a2e2c}
+.chip.over{color:var(--warn);border-color:#6a4d1f}
+.chip.due{color:var(--dim)}
+.chip.due.soon{color:var(--warn);border-color:#6a4d1f}
+.chip.due.now{color:var(--danger);border-color:#6a2e2c}
+.chip.when{color:var(--accent);border-color:#363d6e}
+.actions{display:flex;gap:2px;flex:none;margin-left:auto;opacity:0;transition:opacity .1s}
+.card:hover .actions,.card:focus-within .actions{opacity:1}
+.ab{font-size:11px;color:var(--dim);border:1px solid var(--line2);border-radius:4px;padding:0 6px;line-height:18px;white-space:nowrap;background:var(--panel)}
+.ab:hover{color:var(--fg);border-color:var(--accent)}
+.ab.ok:hover{color:var(--ok);border-color:var(--ok)}
+.foldbtn{display:block;width:100%;text-align:left;padding:5px 8px;color:var(--dim);font-size:12px;border-radius:4px;min-width:0;overflow-wrap:anywhere}
+.foldbtn:hover{color:var(--fg);background:#1a1e26}
+.foldbtn small{color:var(--faint);font-size:11px;margin-left:4px}
+.zone.daygrp.istoday .foldbtn{color:var(--accent)}
+.zone.daygrp.folded,.zone.dayrun,.zone.floatgrp.folded{min-height:0}
+.donecnt{pointer-events:auto;color:var(--dim);font-size:11.5px;padding:0 4px;margin-left:-6px;border-radius:3px;cursor:pointer}
+.donecnt:hover{color:var(--fg);background:#1a1e26}
+.zone.floatgrp.folded .foldbtn{color:var(--accent)}
+.zone.daygrp.flashing .foldbtn{color:var(--accent);background:rgba(124,140,255,.12)}
+.zone.dayrun{border-top:1px solid #1d2129}
+.zone.daygrp.slim{min-height:22px}
+.zone.daygrp.slim .gh{color:var(--faint)}
+.runopen > .foldbtn{font-size:11.5px;color:var(--faint)}
+.nextwk{border-top:1px solid #1d2129;margin-top:4px}
+.nextwk > button{width:100%;text-align:left;padding:6px 8px;color:var(--dim);font-size:12px}
+.nextwk > button:hover{color:var(--fg)}
+.nextwk.flashing > button{color:var(--accent)}
+
+/* ---------- calendar ---------- */
+.calhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;min-width:0}
+.calhead h1{font-size:17px;margin:0 6px 0 2px;font-weight:600;white-space:nowrap}
+.legend{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto;font-size:11px}
+.dows,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;min-width:0}
+.dows div{padding:3px 6px;font-size:11.5px;color:var(--dim)}
+.wk{margin-bottom:5px;border:1px solid var(--line);border-radius:5px;background:var(--line);min-width:0;overflow:hidden}
+.band{position:relative;display:flex;flex-wrap:wrap;gap:3px;align-items:center;min-height:24px;padding:2px 5px;
+  background:#171a28;border-bottom:1px solid var(--line);min-width:0}
+.band .bl{font-size:10.5px;color:var(--accent);margin-right:4px;white-space:nowrap;pointer-events:none}
+.band .card{flex:0 1 auto;max-width:100%;padding:1px 7px;margin:0;border:1px solid #363d6e;background:#1d2136;border-radius:10px;cursor:grab}
+.band .card .t{flex:0 1 auto;font-size:12px}
+.band.hot{background:#232850}
+.cell{position:relative;background:var(--panel);min-height:96px;padding:3px;min-width:0}
+.cell.out{background:#11141a}
+.cell.out .dn{color:var(--faint)}
+.cell.istoday{background:#181c2c}
+.cell.istoday .dn{color:var(--accent);font-weight:700}
+.cell.hot{background:#20264a;outline:1px dashed var(--accent);outline-offset:-1px}
+.dn{font-size:11px;color:var(--dim);padding:0 2px 2px;pointer-events:none}
+.ev{font-size:11.5px;line-height:1.3;border-radius:3px;padding:1px 5px;margin:0 0 2px;border-left:3px solid;overflow-wrap:anywhere;min-width:0}
+.k-deadline{color:#ff8a85;background:rgba(240,96,91,.14);border-color:#f0605b}
+.k-appointment{color:#6fd3e6;background:rgba(76,195,217,.13);border-color:#4cc3d9}
+.k-milestone{color:#e9c35c;background:rgba(224,179,65,.13);border-color:#e0b341}
+.k-anniversary{color:#e59be0;background:rgba(215,123,209,.13);border-color:#d77bd1}
+.legend .ev{margin:0;padding:0 6px}
+.cell .card{padding:2px 4px;margin:0 0 2px;border:1px solid #3a404d;border-radius:3px;background:#1b1f27;gap:4px;align-items:flex-start;font-size:12px}
+.cell .card .t{flex:1 1 0;line-height:1.3}
+.cell .card .dot{margin-top:6px}
+.cell .card.st-done{opacity:.6}
+
+
+/* ---------- v0.5: thread label / notes / reschedule menu / thread bar ---------- */
+.tl{display:inline-flex;align-items:center;gap:4px;flex:none;min-width:0;max-width:11em;font-size:11px;line-height:16px;color:var(--dim)}
+.tl .dot::before{display:none}
+.tl .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tl.none{color:var(--faint)}
+.tl.none .dot,.tchip.none .dot{background:transparent;border:1px solid var(--faint)}
+.tlb{cursor:pointer;border:1px solid transparent;border-radius:3px;padding:0 4px;margin:0 -4px}
+.tlb:hover{border-color:var(--accent);color:var(--fg)}
+.mlbl{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mlbl .dot::before{display:none}
+.tchip.hid{opacity:.45}
+.tchip.hid:hover,.tchip.hid.on{opacity:1}
+.tmgr{flex:none}
+.card .t{cursor:pointer}
+.ni{display:inline-block;margin-left:6px;vertical-align:1px;font-size:11px;line-height:15px;padding:0 5px;border-radius:3px;color:var(--accent);border:1px solid #363d6e;background:#1a1e33;text-decoration:none}
+.ni:hover{background:#2a3052;color:#fff}
+.ni.ghost{opacity:0;color:var(--faint);border-color:transparent;background:transparent}
+.card:hover .ni.ghost,.ni.ghost:focus{opacity:.85}
+.ni.ghost:hover{color:var(--accent);border-color:#363d6e;background:#1a1e33}
+.card .tt:hover{text-decoration:underline dotted var(--faint)}
+/* complete circle (left of every card) */
+.chk{flex:none;width:16px;height:16px;border-radius:50%;border:1.5px solid #626b7d;margin-top:2px;align-self:flex-start;position:relative;background:transparent}
+.chk::before{content:"";position:absolute;inset:-6px}
+.chk:hover{border-color:var(--ok);background:rgba(62,207,142,.12)}
+.card.st-done .chk{background:var(--ok);border-color:var(--ok)}
+.card.st-done .chk::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:7px;border:solid #0e1014;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pi .chk{margin-top:0;align-self:center}
+.pi.st-done .chk{background:var(--ok);border-color:var(--ok)}
+.pi.st-done .chk::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:7px;border:solid #0e1014;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.hero .chk{width:18px;height:18px;margin-top:3px}
+.hero .card.st-done .chk::after{left:5px;top:2px}
+/* note modal */
+.nm{position:fixed;inset:0;z-index:72;background:rgba(5,6,9,.62);display:flex;justify-content:center;align-items:center;padding:14px 10px}
+.nm-box{width:min(660px,100%);max-height:min(84vh,760px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:9px;box-shadow:0 16px 48px rgba(0,0,0,.7);min-width:0;overflow:hidden}
+.nm-head{display:flex;gap:8px;align-items:flex-start;padding:10px 12px 8px;border-bottom:1px solid var(--line)}
+.nm-title{flex:1 1 0;min-width:0;font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.nm-x{flex:none;color:var(--faint);font-size:15px;line-height:1;padding:2px 5px;border-radius:3px}
+.nm-x:hover{color:var(--fg);background:#222836}
+.nm-bar{display:flex;gap:4px;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--line)}
+.nb{min-width:30px;padding:2px 8px;font-size:12px;line-height:18px;border:1px solid var(--line2);border-radius:4px;color:var(--dim);background:var(--panel2);white-space:nowrap}
+.nb-b{font-weight:700}
+.nb-c{font-family:ui-monospace,Consolas,monospace}
+.nb:hover{color:var(--fg);border-color:var(--accent)}
+.nb.on{color:#fff;background:#2e3560;border-color:var(--accent)}
+.nm-ed{flex:1 1 auto;min-width:0;min-height:170px;overflow:auto;padding:10px 14px;outline:none;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg)}
+.nm-ed h1{font-size:19px;line-height:1.35;margin:4px 0 6px}
+.nm-ed h2{font-size:15.5px;line-height:1.4;margin:10px 0 4px;color:#c9cfdb}
+.nm-ed p{margin:3px 0;min-height:1.6em}
+.nm-ed ul,.nm-ed ol{margin:3px 0;padding-left:24px}
+.nm-ed strong,.nm-ed b{color:#fff;font-weight:700}
+.nm-ed code{font:.9em/1.4 ui-monospace,Consolas,monospace;background:#232836;color:#e6c97a;border-radius:3px;padding:1px 5px}
+.nm-foot{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.nm-foot .sp{flex:1 1 0;min-width:0;font-size:11px;color:var(--faint)}
+.hbtn.on{color:var(--fg);border-color:var(--accent);background:#262c3a}
+.hbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.hbtn[disabled]{opacity:.4;cursor:default}
+.menu{position:fixed;z-index:80;width:230px;max-width:calc(100vw - 12px);background:#232836;border:1px solid var(--line2);border-radius:7px;box-shadow:0 8px 28px rgba(0,0,0,.6);padding:4px}
+.menu .mt{font-size:11px;color:var(--faint);padding:3px 8px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mi{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 8px;border-radius:4px;min-width:0}
+.mi:hover{background:#2c3345}
+.mi small{color:var(--faint);font-size:11px;white-space:nowrap}
+.mi[disabled]{opacity:.4;cursor:default}
+.mi[disabled]:hover{background:none}
+.mi.dt input{background:var(--bg);border:1px solid var(--line2);border-radius:4px;padding:1px 4px;font-size:12px;color-scheme:dark;min-width:0;width:130px}
+.tbar{border-bottom:1px solid var(--line);background:#12151b;min-width:0}
+.tb-in{max-width:1560px;margin:0 auto;padding:5px 14px;display:flex;align-items:center;gap:10px;min-width:0}
+.tb-chips{display:flex;gap:6px;align-items:center;overflow-x:auto;flex:1 1 0;min-width:0;padding-bottom:3px;scrollbar-width:thin;scrollbar-color:#2a3039 transparent}
+.tb-l{color:var(--faint);font-size:11.5px;flex:none}
+.tchip{flex:none;display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line2);border-radius:12px;padding:1px 9px;font-size:12px;color:var(--dim);white-space:nowrap}
+.tchip .dot::before{display:none}
+.tchip b{font-weight:500;color:var(--faint);font-size:11px}
+.tchip:hover{color:var(--fg);border-color:var(--accent)}
+.tchip.on{color:#fff;background:#2a3052;border-color:var(--accent)}
+.tchip.on b{color:#cfd4ff}
+.swt{flex:none;display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--dim);border:1px solid var(--line2);border-radius:5px;padding:1px 3px 1px 9px;white-space:nowrap}
+.swt:hover{color:var(--fg);border-color:var(--accent)}
+.swt .pill{border-radius:4px;padding:0 7px;background:#242934;color:var(--dim)}
+.swt.on .pill{background:var(--accent);color:#fff}
+.zone.thgrp + .zone.thgrp{border-top:1px solid #1d2129}
+.wh .chip.grp{color:var(--accent);border-color:#363d6e}
+
+/* ---------- FAB / capture / toast / drawer ---------- */
+.fab{position:fixed;right:18px;bottom:18px;width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;
+  font-size:26px;line-height:44px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.5);z-index:50}
+.fab:hover{filter:brightness(1.12)}
+.cap{position:fixed;inset:0;z-index:70;background:rgba(5,6,9,.55);display:flex;justify-content:center;align-items:flex-start;padding:12vh 12px 0}
+.cap-box{width:min(580px,100%);background:var(--panel);border:1px solid var(--line2);border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.6);padding:10px;min-width:0}
+.capctx{font-size:11.5px;color:var(--dim);border:1px solid var(--line);background:var(--panel2);border-radius:5px;padding:6px 8px;margin-bottom:8px;overflow-wrap:anywhere}
+.capctx b{color:var(--fg);font-weight:600}
+.capctx div{margin-top:1px}
+#capin{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:5px;padding:8px 10px;outline:none;font-size:14px}
+#capin:focus{border-color:var(--accent)}
+.capcmds{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.capcmds button{text-align:left;padding:5px 8px;border-radius:4px;color:var(--fg);border:1px solid transparent;overflow-wrap:anywhere}
+.capcmds button:hover{background:#222836;border-color:var(--line2)}
+.capcmds .lbl{font-size:11px;color:var(--faint);padding:2px 8px}
+.caphint{font-size:11.5px;color:var(--faint);margin-top:7px}
+.capmsg{font-size:12px;color:var(--warn);margin-top:6px}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;width:min(560px,calc(100vw - 184px));z-index:67;
+  background:#232836;border:1px solid var(--line2);border-radius:6px;padding:8px 10px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5);min-width:0}
+.toast .lines{flex:1 1 0;min-width:0}
+.toast .lines div{overflow-wrap:anywhere}
+.toast .undo{flex:none;color:var(--accent);border:1px solid #363d6e;border-radius:4px;padding:2px 10px}
+.toast .undo:hover{background:#2a3052}
+
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(400px,94vw);z-index:65;background:var(--panel);border-left:1px solid var(--line2);
+  box-shadow:-10px 0 30px rgba(0,0,0,.5);display:flex;flex-direction:column;transform:translateX(105%);transition:transform .22s ease;min-width:0}
+.drawer.open{transform:translateX(0)}
+.drawer h3{margin:0;padding:11px 12px;font-size:14px;border-bottom:1px solid var(--line)}
+.dlist{flex:1 1 0;overflow:auto;padding:6px 8px;min-height:0}
+.ditem{padding:6px 4px;border-bottom:1px solid #1d2129}
+.ditem .dt{overflow-wrap:anywhere}
+.ditem .df{font-size:11.5px;color:var(--dim);font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.dfoot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.dfoot button{border:1px solid var(--line2);border-radius:5px;padding:4px 12px}
+.dfoot .primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ---------- v0.7: thread manager panel ---------- */
+.tpanel{z-index:64}
+.tpanel h3{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pnote{font-size:11.5px;color:var(--faint);padding:2px 4px 8px;border-bottom:1px solid #1d2129;overflow-wrap:anywhere}
+.pnote div{margin-top:3px}
+.pnote b{color:var(--dim);font-weight:500}
+.psec{font-size:11px;color:var(--faint);padding:10px 4px 2px;letter-spacing:.3px}
+.trow{padding:7px 4px;border-bottom:1px solid #1d2129;min-width:0}
+.trow .r1{display:flex;gap:7px;align-items:center;min-width:0}
+.trow .nm{flex:1 1 0;min-width:0;background:transparent;border:1px solid transparent;border-radius:4px;padding:1px 5px;outline:none}
+.trow .nm:hover,.trow .nm:focus{border-color:var(--line2);background:var(--bg)}
+.trow.hid .nm{color:var(--faint)}
+.trow .r2{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px;font-size:11.5px;color:var(--faint);min-width:0}
+.trow .r2 .st{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
+.cdot{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line2)}
+.cdot:hover{box-shadow:0 0 0 1px var(--accent)}
+.badge{flex:none;font-size:10.5px;border-radius:3px;padding:0 5px;line-height:16px;border:1px solid #6a4d1f;color:var(--warn)}
+.swrow{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0 2px;min-width:0}
+.sw{width:20px;height:20px;border-radius:50%;flex:none;border:2px solid transparent;box-shadow:0 0 0 1px var(--line2)}
+.sw.on{border-color:#fff}
+.hbtn.danger:hover{color:var(--danger);border-color:var(--danger)}
+.hbtn.dangerp{background:var(--danger);border-color:var(--danger);color:#fff}
+.newf{padding:6px 4px 10px;min-width:0}
+.newf .row{display:flex;gap:6px;align-items:center;margin-top:6px;min-width:0;flex-wrap:wrap}
+.newf input[type=text],.newf select,.dconf select{min-width:0;background:var(--bg);border:1px solid var(--line2);border-radius:4px;padding:3px 7px;color:var(--fg);color-scheme:dark;outline:none;font-size:12.5px}
+.newf input[type=text]{flex:1 1 8em}
+.newf input[type=text]:focus,.dconf select:focus{border-color:var(--accent)}
+.dconf{padding:8px 4px;min-width:0}
+.dconf .dc-t{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.dconf .dc-imp{margin:9px 0;padding:8px 9px;background:var(--panel2);border:1px solid #4a3a22;border-left:3px solid var(--warn);border-radius:5px;overflow-wrap:anywhere}
+.dconf .dc-imp b{color:var(--warn)}
+.dconf .dc-row{margin:8px 0;display:flex;gap:7px;align-items:center;flex-wrap:wrap;min-width:0}
+.dconf select{flex:1 1 10em;max-width:100%}
+.dconf .dc-res{font-size:12px;color:var(--dim);margin:8px 0;overflow-wrap:anywhere}
+.dconf .dc-res b{color:var(--fg)}
+.dconf .dc-btns{display:flex;gap:8px;margin-top:10px}
+
+/* ---------- v0.9: task chain (parent) + 全景 ---------- */
+.pline{display:block;font-size:11px;line-height:1.3;margin-top:1px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cell .card .pline{font-size:10px}
+.chip.prog{color:var(--dim);border-color:var(--line2)}
+.chip.prog.all{color:var(--ok);border-color:#24664a}
+.menu .mt.warn{color:var(--warn)}
+#main.pano{max-width:1560px}
+.panohead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 2px 10px;min-width:0}
+.panohead h1{margin:0;font-size:17px;font-weight:600;white-space:nowrap}
+.panohead .sub{color:var(--faint);font-size:11.5px;min-width:0;overflow-wrap:anywhere}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px;align-items:start;min-width:0}
+.pzone{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--zc,#4a5262);border-radius:6px;min-width:0;padding-bottom:4px}
+.pzone.hot{background:rgba(124,140,255,.10);outline:1px dashed var(--accent);outline-offset:-1px}
+.pzone.hid{opacity:.65}
+.pzone.none .dot{background:transparent;border:1px solid var(--faint)}
+.pzh{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 10px 5px;min-width:0}
+.pzh .dot::before{display:none}
+.pzh b{font-weight:600;font-size:13px;overflow-wrap:anywhere;min-width:0}
+.pzh small{color:var(--faint);font-size:11.5px}
+.pzb{padding:0 6px 4px;min-width:0}
+.pnode{min-width:0}
+.pi{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 6px;margin:1px 0;border:1px solid transparent;border-radius:4px;min-width:0}
+.pi[draggable=true]{cursor:grab}
+.pi:hover{background:#1c2029;border-color:var(--line)}
+.pi.dragging{opacity:.35}
+.pi.flash{animation:flash 2s ease-out}
+.pcaret{flex:none;width:18px;text-align:center;color:var(--dim);font-size:11px;line-height:18px;border-radius:3px}
+button.pcaret:hover{color:var(--fg);background:#262c3a}
+.pcaret.none{color:var(--line2)}
+.pt{flex:1 1 8em;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.ptt{cursor:default}
+.pi.st-done .ptt{color:var(--faint);text-decoration:line-through}
+.pi.st-done{opacity:.75}
+.pi:hover .ni.ghost,.pi .ni.ghost:focus{opacity:.85}
+.padd-btn{flex:none;margin-left:auto;opacity:.55}
+.padd-btn.zadd{margin-left:0;opacity:.8}
+.pi:hover .padd-btn,.padd-btn:focus{opacity:1}
+.pkids{margin-left:14px;padding-left:6px;border-left:1px solid var(--line2);min-width:0}
+.padd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 6px;min-width:0}
+.padd input{flex:1 1 10em;min-width:0;background:var(--bg);border:1px solid var(--line2);border-radius:4px;padding:3px 7px;outline:none;font-size:12.5px}
+.padd input:focus{border-color:var(--accent)}
+.padd .hint{color:var(--faint);font-size:11px}
+@media (hover:none),(max-width:760px){.padd-btn{opacity:1}}
+
+/* ---------- narrow ---------- */
+@media (hover:none),(max-width:760px){
+  .actions{opacity:1}
+  .ni.ghost{opacity:.6}
+  .ctxbtn{opacity:.8}
+}
+@media (max-width:760px){
+  #main{padding:8px 8px calc(var(--fab-clear) + env(safe-area-inset-bottom,0px))}
+  .topbar{padding:6px 8px;gap:6px}
+  .today-lbl{display:none}
+  .card .actions{margin-left:auto}
+  .tl{max-width:6.5em}
+  .tb-in{padding:5px 8px;gap:6px}
+  .swt{padding-left:6px}
+  .cell{min-height:70px;padding:2px}
+  .cell .card{font-size:11px;padding:1px 3px}
+  .ev{font-size:10.5px;padding:1px 3px}
+  .dn{font-size:10px}
+  .band .card .t{font-size:11px}
+  .dows div{padding:2px 2px;font-size:10.5px}
+  .legend{margin-left:0}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">日程工作台<small>原型 v0.12 · fixture</small></div>
+  <div class="tabs">
+    <button class="tab on" id="tab-work">工作台</button>
+    <button class="tab" id="tab-cal">挂历</button>
+    <button class="tab" id="tab-pano">全景</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="today-lbl" id="todaylbl"></div>
+  <button class="kbd" id="kbd">⌘K / Ctrl+K 捕获</button>
+</div>
+<div class="tbar" id="tbar"></div>
+<div id="main"></div>
+
+<button class="fab" id="fab" aria-label="捕获到收件箱" title="捕获到收件箱（Ctrl/⌘+K）">+</button>
+
+<div class="cap" id="cap" hidden>
+  <div class="cap-box">
+    <div class="capctx" id="capctx" hidden></div>
+    <input id="capin" type="text" autocomplete="off">
+    <div class="capcmds" id="capcmds"></div>
+    <div class="capmsg" id="capmsg" hidden></div>
+    <div class="caphint" id="caphint"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<aside class="drawer tpanel" id="tpanel" aria-label="主题管理"></aside>
+<aside class="drawer" id="drawer"></aside>
+
+<div class="nm" id="nm" hidden>
+  <div class="nm-box" role="dialog" aria-modal="true" aria-labelledby="nm-title">
+    <div class="nm-head"><div class="nm-title" id="nm-title"></div><button class="nm-x" id="nm-x" type="button" aria-label="关闭" title="关闭 · Esc">✕</button></div>
+    <div class="nm-bar" id="nm-bar"></div>
+    <div class="nm-ed" id="nm-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="备注" spellcheck="false"></div>
+    <div class="nm-foot"><span class="sp">Ctrl/⌘+Enter 保存 · Esc 关闭 · 粘贴只保留纯文本</span><button class="hbtn primary" id="nm-save" type="button">保存</button><button class="hbtn" id="nm-cancel" type="button">取消</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+   Fixture + schema layer
+   ===================================================================== */
+var TODAY = '2026-12-13';
+var WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+/* Thread: domain = work/personal/side (大类 only), color = explicit per thread, state = active | hidden (nothing else).
+   "结束了没有" is not stored: open count == 0 is a query result. "未分类" is NOT a thread: it is the query thread == null
+   (UNCAT below is only its filter key, never stored on a task). */
+var UNCAT = '__none';
+var PALETTE = ['#5b9cff', '#34c7b0', '#e5c04a', '#a78bfa', '#f06fa8', '#f0a35e', '#3ecf8e', '#f0605b', '#7dd3fc', '#9aa3b2'];
+var DOMAIN_LABEL = { work: '工作', personal: '个人', side: '副业' };
+var THREADS = {
+  product:   { title: '产品', short: '产品', domain: 'work', color: '#5b9cff', state: 'active' },
+  hiring:    { title: '招人 / Onboarding', short: '招人', domain: 'work', color: '#34c7b0', state: 'active' },
+  side:      { title: '副业', short: '副业', domain: 'work', color: '#e5c04a', state: 'active' },
+  study:     { title: '学习', short: '学习', domain: 'side', color: '#a78bfa', state: 'active' },
+  gift:      { title: '生日礼物', short: '生日礼物', domain: 'personal', color: '#f06fa8', state: 'active' },
+  chores:    { title: '个人琐事', short: '琐事', domain: 'personal', color: '#f0a35e', state: 'active' }
+};
+var threadNames = {};   // id -> short name, never forgotten (a deleted thread still reads right in the undo drawer)
+Object.keys(THREADS).forEach(function (k) { threadNames[k] = THREADS[k].short; });
+var showHidden = false; // panel switch: bring hidden threads' tasks/events back into every view
+
+var tasks = [];
+var events = [];
+var rankCounter = {};
+
+function addTask(id, title, thread, status, doOn, due, notes) {
+  var key = doOn || '_none';
+  rankCounter[key] = (rankCounter[key] || 0) + 1;
+  tasks.push({ id: id, title: title, thread: thread, status: status, do_on: doOn, due: due, rank: rankCounter[key], parent: null, links: [], notes: notes || '' });
+}
+addTask('t01', '报表模块 staging 上线', 'product', 'todo', '2026-12-13', '2026-12-16');
+addTask('t02', '邮件通知配置好，测收件', 'product', 'doing', '2026-12-13', null);
+addTask('t03', '对齐通知邮箱需求与最新代码', 'hiring', 'todo', '2026-12-13', '2026-12-13');
+addTask('t04', '整理报销材料', 'chores', 'todo', '2026-12-13', '2026-12-20');
+addTask('t05', '查清 pnpm workspace 怎么互相引用', 'study', 'todo', '2026-12-13', null);
+addTask('t06', 'fix：任务取消后不应阻塞下游', 'product', 'todo', '2026-12-10', null);
+addTask('t07', '提交课程大作业', 'study', 'todo', '2026-12-11', '2026-12-19');
+addTask('t08', '对账：退款单不参与对账', 'product', 'todo', '2026-W51', null);
+addTask('t09', '统计：月度支出分类汇总 PDF', 'product', 'todo', '2026-W51', null);
+addTask('t10', '把课程笔记整理成卡片', 'study', 'todo', '2026-W51', null);
+addTask('t11', '3D 建模：食物 6 件（汉堡/奶茶/饼干…）', 'gift', 'doing', '2026-12-14', '2026-12-24');
+addTask('t12', '时间轴播放版：加 BGM 对齐节奏', 'gift', 'todo', '2026-12-20', null);
+addTask('t13', '副业店铺库存系统升级（搁置两月）', 'side', 'blocked', '2026-12-22', null);
+addTask('t14', '新同事 onboarding：开代码权限', 'hiring', 'done', '2026-12-11', null);
+addTask('i01', '间隔重复这个方法试一下', null, 'inbox', null, null);
+addTask('i02', '把定时任务外包出去', null, 'inbox', null, null);
+addTask('i03', '账单统计报表（按商家、类别）', null, 'inbox', null, null);
+addTask('i04', '更新年度预算表', null, 'inbox', null, null);
+// 待定（someday）：status == todo 且 do_on 为空 —— 看过了，想做但不排期
+addTask('s01', '整理 Obsidian vault 里的旧笔记', 'study', 'todo', null, null);
+addTask('s02', '副业店铺加多语言支持', 'side', 'todo', null, null);
+
+// 子项（链，不是树）：只存 parent。t01 -> c03 -> c03a 是三层链；子项的 do_on 为空 = 拆解了但还没认领
+function addKid(id, parentId, title, status, doOn) {
+  var p = null;
+  for (var i = 0; i < tasks.length; i++) if (tasks[i].id === parentId) p = tasks[i];
+  addTask(id, title, p ? p.thread : null, status, doOn, null);
+  var k = tasks[tasks.length - 1], sib = 0;
+  tasks.forEach(function (x) { if (x.parent === parentId) sib++; });
+  k.parent = parentId;
+  k.rank = sib + 1;                                   // sibling order is per parent
+}
+addKid('c01', 't01', '备份 staging 数据库', 'done', null);
+addKid('c02', 't01', '跑报表模块迁移脚本', 'todo', '2026-12-13');           // 已认领：今天
+addKid('c03', 't01', '冒烟测试（导入 / 导出两条流程）', 'todo', null);       // 还没认 —— 它自己还有子项
+addKid('c04', 't01', '对齐通知邮箱字段 notify_email', 'done', null);
+addKid('c05', 't01', '邮件通知先配好', 'todo', null);
+addKid('c03a', 'c03', '导入流程', 'todo', '2026-12-14');                     // 第三层：已排期（下周）
+addKid('c03b', 'c03', '导出流程', 'todo', null);                             // 第三层：没认
+addKid('p01', 't07', '读文献、列综述提纲', 'todo', null);
+addKid('p02', 't07', '写大作业初稿', 'todo', '2026-W51');
+addKid('g01', 't11', '汉堡', 'done', null);
+addKid('g02', 't11', '奶茶杯', 'todo', null);
+addKid('g03', 't11', '饼干', 'todo', null);
+
+// 备注（notes）：Markdown 正文。只有六种格式：# / ## / **加粗** / - 无序 / 1. 有序 / 行内代码（单个 backtick）
+var BT = String.fromCharCode(96);   // the backtick character; never typed literally in this file
+function ic(s) { return BT + s + BT; }
+function setNote(id, lines) { for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) tasks[i].notes = lines.join('\n'); }
+setNote('t01', ['# 上线前检查', '', '**必须**先跑完迁移，再切流量。命令：' + ic('php artisan migrate --force'), '',
+  '## 步骤', '', '1. 备份 staging 数据库', '2. 跑报表模块迁移（脚本 ' + ic('report_migrate.sh') + '）', '3. 冒烟测试：**导入**、**导出** 两条流程', '',
+  '## 注意', '', '- 通知邮箱字段 ' + ic('notify_email') + ' 还没对齐', '- 邮件通知要先配好', '- 不要碰 **账单** 相关表']);
+setNote('t04', ['## 材料清单', '', '- 发票原件 + 扫描件', '- 付款截图', '- **审批单**（2 份）', '', '## 顺序', '', '1. 先填报销单', '2. 再打印', '3. 提交前复核一遍']);
+setNote('t11', ['# 食物 6 件', '', '**已完成**：汉堡', '', '还剩：', '', '- 咖啡杯', '- 饼干盒', '- 其余三件待定']);
+
+function addEvent(id, title, date, kind, thread) {
+  events.push({ id: id, title: title, date: date, end_date: null, kind: kind, thread: thread });
+}
+addEvent('e1', '负责人验收 onboarding 能力', '2026-12-13', 'deadline', 'hiring');
+addEvent('e2', '报表模块 staging 评审', '2026-12-16', 'milestone', 'product');
+addEvent('e3', '新同事试工第 10 天', '2026-12-18', 'milestone', 'hiring');
+addEvent('e4', '体检预约', '2026-12-22', 'appointment', 'chores');
+addEvent('e5', '朋友生日', '2026-12-24', 'anniversary', 'gift');
+addEvent('e6', '跨年', '2026-12-31', 'anniversary', null);
+
+var KIND_LABEL = { deadline: '截止', appointment: '预约', milestone: '里程碑', anniversary: '纪念日' };
+
+/* ---- date helpers (UTC, no timezone surprises) ---- */
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function dparse(s) { var p = s.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+function dfmt(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+function addDays(s, n) { var d = dparse(s); d.setUTCDate(d.getUTCDate() + n); return dfmt(d); }
+function dowMon0(s) { return (dparse(s).getUTCDay() + 6) % 7; }
+function wdName(s) { return WD[dparse(s).getUTCDay()]; }
+function md(s) { return s.slice(5).replace('-', '/'); }
+function daysBetween(a, b) { return Math.round((dparse(b) - dparse(a)) / 864e5); }
+function week1Monday(y) {
+  var jan4 = dfmt(new Date(Date.UTC(y, 0, 4)));
+  return addDays(jan4, -dowMon0(jan4));
+}
+function isoWeekOf(s) {
+  var thu = addDays(s, -dowMon0(s) + 3);
+  var y = +thu.slice(0, 4);
+  var n = Math.round(daysBetween(week1Monday(y), thu) / 7) + 1;
+  return y + '-W' + pad(n);
+}
+function weekStart(w) {
+  return addDays(week1Monday(+w.slice(0, 4)), (+w.slice(6) - 1) * 7);
+}
+function weekEnd(w) { return addDays(weekStart(w), 6); }
+function nextWeekday(s, dow0) { // dow0: Mon=0 ... Sat=5; strictly after s
+  var delta = (dow0 - dowMon0(s) + 7) % 7;
+  return addDays(s, delta === 0 ? 7 : delta);
+}
+
+/* ---- the ONE parser for do_on (ADR-0001). Views never regex it themselves. ---- */
+function parseDoOn(v) {
+  if (!v) return { kind: 'none' };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return { kind: 'day', date: v };
+  if (/^\d{4}-W\d{2}$/.test(v)) return { kind: 'week', week: v };
+  return { kind: 'none', invalid: true };
+}
+function fmtDoOn(v) {
+  var p = parseDoOn(v);
+  if (p.kind === 'day') return md(p.date);
+  if (p.kind === 'week') return p.week.slice(5);
+  return '—';
+}
+/* overdue is a view property, never written back (ADR-0003) */
+function isOverdue(t) {
+  if (t.status !== 'todo' && t.status !== 'doing') return false;
+  var p = parseDoOn(t.do_on);
+  if (p.kind === 'day') return p.date < TODAY;
+  if (p.kind === 'week') return weekEnd(p.week) < TODAY;
+  return false;
+}
+function overdueDays(t) {
+  var p = parseDoOn(t.do_on);
+  var end = p.kind === 'day' ? p.date : weekEnd(p.week);
+  return daysBetween(end, TODAY);
+}
+
+var THIS_WEEK = isoWeekOf(TODAY);
+var NEXT_WEEK = isoWeekOf(addDays(TODAY, 7));
+
+/* ---- view filter (Thread is a dimension of the view, not a fixed UI): global chip filter AND widget cfg.filter ---- */
+var threadFilter = null;     // set by the thread chips bar
+var curFilter = null;        // only non-null while a widget renders / a widget command builds
+function matchT(t, key) { return key === UNCAT ? !THREADS[t.thread] : t.thread === key; }   // UNCAT = the query "thread == null"
+function matchFilter(t) {
+  if (!curFilter) return true;
+  return (!curFilter.global || matchT(t, curFilter.global)) && (!curFilter.thread || matchT(t, curFilter.thread));
+}
+/* HIDDEN lives here and only here: a hidden thread's tasks are out of EVERY default view (today, week, overdue, inbox,
+   someday, calendar) because every query goes through passes(). Nothing is written to the task. Filtering to that thread
+   (its chip) or the panel's "显示已隐藏" switch brings them back. */
+function hiddenHide(t) {
+  var th = THREADS[t.thread];
+  if (!th || th.state !== 'hidden' || showHidden) return false;
+  if (curFilter && (curFilter.global === t.thread || curFilter.thread === t.thread)) return false;
+  return true;
+}
+function passes(t) { return !hiddenHide(t) && matchFilter(t); }
+function evVisible(e) {   // Events can't be "later"-ed, they are only hidden along with their thread
+  var th = THREADS[e.thread];
+  return !th || th.state !== 'hidden' || showHidden || threadFilter === e.thread;
+}
+function hiddenCount(kind) {   // how many tasks of hidden threads this widget would otherwise show (so hiding is never silent)
+  var n = 0;
+  tasks.forEach(function (t) {
+    if (t.status === 'dropped' || !hiddenHide(t) || !matchFilter(t)) return;
+    var p = parseDoOn(t.do_on), hit;
+    if (kind === 'someday') hit = t.status === 'todo' && !t.do_on && !t.parent;
+    else if (t.status === 'inbox') hit = false;
+    else if (kind === 'today') hit = t.do_on === TODAY || isOverdue(t);
+    else hit = (p.kind === 'week' && p.week === THIS_WEEK) || (p.kind === 'day' && p.date >= weekStart(THIS_WEEK) && p.date <= weekEnd(THIS_WEEK));
+    if (hit) n++;
+  });
+  return n;
+}
+function hiddenNote(kind) { var n = hiddenCount(kind); return n ? ' · ' + n + ' 条在已隐藏主题里' : ''; }
+function withFilter(cfg, fn) {
+  var prev = curFilter;
+  curFilter = { global: threadFilter, thread: cfg && cfg.filter ? cfg.filter.thread : null };
+  try { return fn(); } finally { curFilter = prev; }
+}
+
+/* ---- queries: ORDER BY do_on, rank (ADR-0004) ---- */
+function byRank(a, b) { return a.rank - b.rank; }
+function tasksOn(doOn) {
+  return tasks.filter(function (t) { return t.do_on === doOn && t.status !== 'dropped' && t.status !== 'inbox' && passes(t); }).sort(byRank);
+}
+function inboxTasks() {
+  return tasks.filter(function (t) { return t.status === 'inbox' && passes(t); }).sort(byRank);
+}
+/* Someday = status todo AND empty do_on AND no parent (CONTEXT.md). Same empty do_on as the inbox, different status.
+   The no-parent clause is the same kind of guard as the hidden-thread one: un-claimed sub-items (do_on empty on purpose)
+   would otherwise flood this widget the moment someone breaks a task down. They live in 全景 under their parent. */
+function somedayTasks() {
+  return tasks.filter(function (t) { return t.status === 'todo' && !t.do_on && !t.parent && passes(t); }).sort(byRank);
+}
+function overdueTasks() {
+  return tasks.filter(function (t) { return isOverdue(t) && passes(t); }).sort(function (a, b) {
+    return a.do_on < b.do_on ? -1 : a.do_on > b.do_on ? 1 : a.rank - b.rank;
+  });
+}
+function getTask(id) {
+  for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) return tasks[i];
+  return null;
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function maxRankOn(doOn, exceptId) {
+  var m = 0;
+  tasks.forEach(function (t) {
+    if (t.id !== exceptId && t.do_on === doOn && t.status !== 'inbox' && t.rank > m) m = t.rank;
+  });
+  return m;
+}
+function weekDates(w) {
+  var s = weekStart(w), a = [];
+  for (var i = 0; i < 7; i++) a.push(addDays(s, i));
+  return a;
+}
+function nextWeekTasks() {
+  var s = weekStart(NEXT_WEEK), e = weekEnd(NEXT_WEEK);
+  return tasks.filter(function (t) {
+    if (t.status === 'dropped' || t.status === 'inbox' || !passes(t)) return false;
+    var p = parseDoOn(t.do_on);
+    if (p.kind === 'week') return p.week === NEXT_WEEK;
+    if (p.kind === 'day') return p.date >= s && p.date <= e;
+    return false;
+  }).sort(function (a, b) {
+    return a.do_on < b.do_on ? -1 : a.do_on > b.do_on ? 1 : a.rank - b.rank;
+  });
+}
+
+/* =====================================================================
+   Write path: one commit() for drag, buttons, fixture commands, capture.
+   Every write is recorded as before/after snapshots so undo is real.
+   ===================================================================== */
+var history = [];
+var flash = {};           // id -> expiry timestamp
+var flashTimer = null;
+var toastTimer = null;
+
+function placePatch(t, doOn, rank) {
+  var patch = { do_on: doOn, rank: rank };
+  if (t.status === 'inbox' && doOn) patch.status = 'todo';
+  return patch;
+}
+/* "later": clear do_on, status -> todo (seen, wants doing, not scheduled) => lands in Someday, never back in the inbox */
+function laterPatch(t) { return { do_on: null, status: 'todo', rank: maxRankOn(null, t.id) + 1 }; }
+/* extra (optional): { label, undo } — for writes that also touch something besides tasks (thread state / thread removal). */
+function commit(patches, extra) {
+  var changes = [];
+  patches.forEach(function (p) {
+    var t = getTask(p.id);
+    if (!t) return;
+    var changed = false;
+    for (var k in p.patch) if (t[k] !== p.patch[k]) changed = true;
+    if (!changed) return;
+    var before = clone(t);
+    Object.keys(p.patch).forEach(function (k) { t[k] = p.patch[k]; });
+    changes.push({ id: p.id, before: before, after: clone(t) });
+  });
+  if (!changes.length && !extra) return null;
+  return finishWrite(changes, extra);
+}
+function createTask(title) {
+  var r = 0;
+  inboxTasks().forEach(function (t) { if (t.rank > r) r = t.rank; });
+  var t = { id: 'n' + Date.now().toString(36) + Math.floor(Math.random() * 1000), title: title, thread: null,
+            status: 'inbox', do_on: null, due: null, rank: r + 1, parent: null, links: [], notes: '' };
+  tasks.push(t);
+  return finishWrite([{ id: t.id, before: null, after: clone(t) }]);
+}
+function finishWrite(changes, extra) {
+  var entry = { changes: changes, undone: false, label: extra ? extra.label : null, undo: extra ? extra.undo : null, drawer: !!(extra && extra.drawer) };
+  history.push(entry);
+  var until = Date.now() + 2000;
+  changes.forEach(function (c) { flash[c.id] = until; });
+  render();
+  scheduleUnflash();
+  announce(entry);
+  return entry;
+}
+function scheduleUnflash() {
+  if (flashTimer) clearTimeout(flashTimer);
+  flashTimer = setTimeout(function () {
+    var now = Date.now();
+    Object.keys(flash).forEach(function (id) { if (flash[id] <= now) delete flash[id]; });
+    var els = document.querySelectorAll('.card.flash,.pi.flash');
+    for (var i = 0; i < els.length; i++) els[i].classList.remove('flash');
+  }, 2050);
+}
+function undoEntry(entry) {
+  if (!entry || entry.undone) return;
+  if (entry.undo) entry.undo();
+  var until = Date.now() + 2000;
+  entry.changes.forEach(function (c) {
+    var idx = -1;
+    for (var i = 0; i < tasks.length; i++) if (tasks[i].id === c.id) idx = i;
+    if (c.before === null) {
+      if (idx >= 0) tasks.splice(idx, 1);
+    } else if (idx >= 0) {
+      tasks[idx] = clone(c.before);
+      flash[c.id] = until;
+    } else {
+      tasks.push(clone(c.before));
+      flash[c.id] = until;
+    }
+  });
+  entry.undone = true;
+  hideDrawer();
+  render();
+  scheduleUnflash();
+  showToast(['已撤销 ' + entry.changes.length + ' 条改动' + (entry.label ? ' · ' + entry.label : '')], null);
+}
+
+/* ---- change description ---- */
+function fmtRank(x) { return String(Math.round(x * 1000) / 1000); }
+function fmtField(k, v) {
+  if (k === 'do_on') { var pp = parseDoOn(v); return pp.kind === 'week' ? pp.week : fmtDoOn(v); }
+  if (k === 'rank') return fmtRank(v);
+  if (k === 'thread') return v ? (THREADS[v] ? THREADS[v].short : (threadNames[v] || v)) : '未分类';
+  if (k === 'due') return v ? md(v) : '—';
+  if (k === 'parent') { var pp2 = v ? getTask(v) : null; return v ? (pp2 ? '「' + pp2.title + '」' : v) : '—'; }
+  return v === null || v === undefined ? '—' : String(v);
+}
+function diffParts(c, withRank) {
+  if (c.before === null) {
+    if (c.after.parent) { var pt = getTask(c.after.parent); return ['新增子项 · 父项「' + (pt ? pt.title : c.after.parent) + '」· do_on 空（还没认）· status todo']; }
+    if (c.after.status === 'todo') return ['新增顶层项 · 主题 ' + fmtField('thread', c.after.thread) + ' · do_on 空（待定）· status todo'];
+    return ['新增到收件箱 · status inbox'];
+  }
+  var keys = ['do_on', 'status', 'due', 'title', 'thread', 'parent'];
+  var parts = [];
+  keys.forEach(function (k) {
+    if (c.before[k] !== c.after[k]) parts.push(k + ' ' + fmtField(k, c.before[k]) + ' → ' + fmtField(k, c.after[k]));
+  });
+  if (c.before.notes !== c.after.notes) parts.push('备注已更新');
+  if (withRank || !parts.length) {
+    if (c.before.rank !== c.after.rank) parts.push('rank ' + fmtField('rank', c.before.rank) + ' → ' + fmtField('rank', c.after.rank));
+  }
+  return parts;
+}
+function describe(c, withRank) {
+  return c.after.title + ' · ' + diffParts(c, withRank).join(' · ');
+}
+
+/* ---- toast / drawer ---- */
+function announce(entry) {
+  if (entry.changes.length >= 3 || entry.drawer) {   // entry.drawer: 一起完成 is always a batch, even with one sub-item
+    hideToast();
+    showDrawer(entry);
+  } else {
+    var lines = (entry.label ? [entry.label] : []).concat(entry.changes.map(function (c) { return describe(c, false); }));
+    showToast(lines, entry);
+  }
+}
+function showToast(lines, entry) {
+  var box = document.getElementById('toast');
+  box.textContent = '';
+  var l = h('div', { class: 'lines' }, lines.map(function (s) { return h('div', { text: s }); }));
+  box.appendChild(l);
+  if (entry) {
+    box.appendChild(h('button', { class: 'undo', text: '撤销', onclick: function () { undoEntry(entry); } }));
+  }
+  box.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, entry ? 7000 : 2500);
+}
+function hideToast() {
+  document.getElementById('toast').hidden = true;
+  if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+}
+function showDrawer(entry) {
+  var dr = document.getElementById('drawer');
+  dr.textContent = '';
+  dr.appendChild(h('h3', { text: '批量改动 · ' + entry.changes.length + ' 条' }));
+  if (entry.label) dr.appendChild(h('div', { class: 'pnote', text: entry.label }));
+  var list = h('div', { class: 'dlist' }, entry.changes.map(function (c) {
+    var diffs = diffParts(c, true).map(function (s) { return h('div', { class: 'df', text: s }); });
+    return h('div', { class: 'ditem' }, [h('div', { class: 'dt', text: c.after.title })].concat(diffs));
+  }));
+  dr.appendChild(list);
+  dr.appendChild(h('div', { class: 'dfoot' }, [
+    h('button', { class: 'primary', text: '全部撤销', onclick: function () { undoEntry(entry); } }),
+    h('button', { text: '关闭', onclick: hideDrawer })
+  ]));
+  dr.classList.add('open');
+}
+function hideDrawer() { document.getElementById('drawer').classList.remove('open'); }
+
+/* =====================================================================
+   Tiny DOM builder (no template strings anywhere in this file)
+   ===================================================================== */
+function h(tag, props, kids) {
+  var e = document.createElement(tag);
+  if (props) {
+    Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (v === null || v === undefined) return;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e[k] = v;
+      else e.setAttribute(k, v);
+    });
+  }
+  if (kids) kids.forEach(function (c) {
+    if (c === null || c === undefined) return;
+    e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  });
+  return e;
+}
+
+/* =====================================================================
+   Cards
+   ===================================================================== */
+/* Demoting to "week" precision only means something if the week still has room.
+   Fri/Sat/Sun (fewer than 3 days left after today) -> demote into NEXT week instead. */
+function weekDemoteTarget() { return dowMon0(TODAY) >= 4 ? NEXT_WEEK : THIS_WEEK; }
+function weekDemoteLabel() { return weekDemoteTarget() === NEXT_WEEK ? '下周' : '本周'; }
+/* THE reschedule write: buttons, the 改期 menu, the date picker and tests all land here. */
+function quickMove(id, kind, arg) {
+  var t = getTask(id);
+  if (!t) return null;
+  if (kind === 'done') return commit([{ id: id, patch: { status: t.status === 'done' ? 'todo' : 'done' } }]);
+  if (kind === 'later') return commit([{ id: id, patch: laterPatch(t) }]);
+  var doOn = kind === 'today' ? TODAY : kind === 'week' ? weekDemoteTarget() : kind === 'date' ? arg : addDays(TODAY, 1);
+  return commit([{ id: id, patch: placePatch(t, doOn, maxRankOn(doOn, id) + 1) }]);
+}
+function move(id, kind, arg) {
+  var e = quickMove(id, kind, arg);
+  if (!e) showToast(['没有改动 · 已经是这个状态'], null);
+  return e;
+}
+/* the ONE contextual quick button: overdue -> 放今天, today -> 明天, anything else -> 今天 */
+function quickInfo(t) {
+  if (isOverdue(t)) return { label: '放今天', kind: 'today' };
+  if (t.do_on === TODAY) return { label: '明天', kind: 'tomorrow' };
+  return { label: '今天', kind: 'today' };
+}
+function actionBtn(t, label, kind, cls) {
+  return h('button', {
+    class: 'ab' + (cls ? ' ' + cls : ''), text: label, type: 'button', draggable: 'false',
+    onclick: function (e) { e.stopPropagation(); move(t.id, kind); }
+  });
+}
+function themeBtn(t) {
+  return h('button', { class: 'ab mv', type: 'button', text: '主题 ▾', draggable: 'false', title: '换主题',
+    onclick: function (e) { e.stopPropagation(); openThreadMenu(e.currentTarget, t.id); } });
+}
+function actionsFor(t, hideThread) {   // hideThread: the group head already shows the thread, so the tag is gone -> entry point lives here
+  var box = h('div', { class: 'actions' });
+  if (t.status === 'done') {     // complete / reopen is the circle on the left of the card, not a button here
+    if (hideThread) box.appendChild(themeBtn(t));
+    return box;
+  }
+  var q = quickInfo(t);
+  box.appendChild(actionBtn(t, q.label, q.kind));
+  box.appendChild(h('button', { class: 'ab mv', type: 'button', text: '改期 ▾', draggable: 'false', title: '改期：明天 / 下周 / later / 指定日期',
+    onclick: function (e) { e.stopPropagation(); openMenu(e.currentTarget, t.id); } }));
+  if (hideThread) box.appendChild(themeBtn(t));
+  return box;
+}
+
+/* ---- reschedule menu: ONE flat layer, no submenus ---- */
+var menuEl = null, menuBtn = null;
+function closeMenu() {
+  if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
+  menuEl = null; menuBtn = null;
+}
+function openMenu(btn, id) {
+  var t = getTask(id);
+  if (!t) return;
+  if (menuBtn === btn) { closeMenu(); return; }
+  closeMenu();
+  var tm = addDays(TODAY, 1);
+  function item(label, hint, kind, disabled) {
+    return h('button', { class: 'mi', type: 'button', disabled: disabled ? 'disabled' : null,
+      onclick: function () { closeMenu(); move(id, kind); } }, [h('span', { text: label }), h('small', { text: hint })]);
+  }
+  var p = parseDoOn(t.do_on);
+  var dateIn = h('input', { type: 'date', 'aria-label': '指定日期' });   // no prefill: change then fires only once all 3 segments are filled
+  var typed = false, applyTimer = null;
+  function applyDate() {
+    var v = dateIn.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || +v.slice(0, 4) < 2000 || +v.slice(0, 4) > 2099) return; // ignore half-typed years
+    closeMenu();
+    move(id, 'date', v);
+  }
+  // picked from the calendar popup (no keystrokes) -> apply at once; typed digits fire change on every valid
+  // intermediate value (day "1" before "18"), so typing waits for a short pause or Enter.
+  dateIn.onkeydown = function (e) { typed = true; if (e.key === 'Enter') { e.preventDefault(); clearTimeout(applyTimer); applyDate(); } };
+  dateIn.onchange = function () {
+    clearTimeout(applyTimer);
+    if (typed) applyTimer = setTimeout(applyDate, 900); else applyDate();
+  };
+  var dateRow = h('div', { class: 'mi dt', onclick: function (e) {
+    if (e.target === dateIn) return;
+    try { dateIn.showPicker(); } catch (err) { dateIn.focus(); }
+  } }, [h('span', { text: '指定日期' }), dateIn]);
+  var wk = weekDemoteTarget();
+  menuEl = h('div', { class: 'menu', role: 'menu' }, [
+    h('div', { class: 'mt', text: '改期 · ' + t.title }),
+    item('明天', md(tm) + ' ' + wdName(tm), 'tomorrow', t.do_on === tm),
+    item(weekDemoteLabel(), '降精度 → ' + wk.slice(5), 'week', t.do_on === wk),
+    item('later', '清空 do_on · 进「待定」', 'later', !t.do_on && t.status === 'todo'),
+    dateRow
+  ]);
+  showMenu(btn, menuEl);
+}
+function showMenu(btn, el) {
+  menuEl = el;
+  menuBtn = btn;
+  document.body.appendChild(menuEl);
+  var r = btn.getBoundingClientRect(), w = menuEl.offsetWidth, hh = menuEl.offsetHeight;
+  var left = Math.max(6, Math.min(r.right - w, window.innerWidth - w - 6));
+  var top = r.bottom + 4;
+  if (top + hh > window.innerHeight - 6) top = Math.max(6, r.top - hh - 4);
+  menuEl.style.left = left + 'px';
+  menuEl.style.top = top + 'px';
+}
+/* ---- 换主题 menu: same flat form as 改期. active threads + 未分类 (not a thread: it clears t.thread). ---- */
+function openThreadMenu(btn, id) {
+  var t = getTask(id);
+  if (!t) return;
+  if (menuBtn === btn) { closeMenu(); return; }
+  closeMenu();
+  var cur = THREADS[t.thread] ? t.thread : UNCAT;
+  function item(key) {
+    var th = THREADS[key];
+    return h('button', { class: 'mi', type: 'button', disabled: key === cur ? 'disabled' : null,
+      onclick: function () { closeMenu(); setThread(id, key); } },
+      [h('span', { class: 'mlbl' }, [dotEl(key === UNCAT ? null : key), th ? th.short : '未分类']), h('small', { text: key === cur ? '当前' : '' })]);
+  }
+  var kids = [h('div', { class: 'mt', text: '换主题 · ' + t.title })];
+  Object.keys(THREADS).forEach(function (k) { if (THREADS[k].state === 'active') kids.push(item(k)); });
+  kids.push(item(UNCAT));
+  showMenu(btn, h('div', { class: 'menu', role: 'menu' }, kids));
+}
+/* All descendants of id (children, grandchildren, ... to the bottom), in discovery order, id itself excluded.
+   Includes done / dropped ones: ownership has nothing to do with status. seen = cycle guard (data may contain a loop). */
+function descendantsOf(id) {
+  var out = [], seen = {};
+  seen[id] = true;
+  var queue = [id];
+  while (queue.length) {
+    var cur = queue.shift();
+    tasks.forEach(function (x) {
+      if (x.parent === cur && !seen[x.id]) { seen[x.id] = true; out.push(x); queue.push(x.id); }
+    });
+  }
+  return out;
+}
+/* THE transfer write: card tag / 换主题 menu, 全景 cross-zone drag and tests all land here.
+   The whole downstream chain follows: every descendant gets the same thread, and ONLY thread (never status / do_on / rank).
+   One commit -> >= 3 changes open the batch drawer with 全部撤销, fewer = toast + 撤销. If the item itself is already in the
+   target thread nothing happens (a menu / drag on the same thread is a no-op, it does not silently re-pull strays). */
+function setThread(id, key) {
+  var t = getTask(id);
+  var nv = key === UNCAT ? null : key;
+  if (!t || t.thread === nv) { showToast(['没有改动 · 已经在这个主题'], null); return null; }
+  var from = t.thread;
+  var desc = descendantsOf(id).filter(function (x) { return x.thread !== nv; });
+  var patches = [{ id: id, patch: { thread: nv } }];
+  desc.forEach(function (x) { patches.push({ id: x.id, patch: { thread: nv } }); });
+  var extra = desc.length ? { label: t.title + ' · 主题 ' + fmtField('thread', from) + ' → ' + fmtField('thread', nv) + '（含 ' + desc.length + ' 条子项）' } : null;
+  return commit(patches, extra);
+}
+document.addEventListener('mousedown', function (e) {
+  if (!menuEl) return;
+  var tg = e.target;
+  if (menuEl.contains(tg) || (tg.closest && tg.closest('.mv'))) return;
+  closeMenu();
+});
+window.addEventListener('scroll', function () { closeMenu(); }, true);
+window.addEventListener('resize', function () { closeMenu(); });
+
+/* =====================================================================
+   Notes (v0.8): modal WYSIWYG editor. Restricted DOM <-> deterministic Markdown.
+   The note IS the task file body, so what is stored is always Markdown.
+   Six formats only: # h1, ## h2, **bold**, - list, 1. list, inline code (single backtick).
+   DOM tags allowed in the editor: h1 h2 p ul ol li strong code. Nothing else survives a save.
+   ===================================================================== */
+var ZWSP = String.fromCharCode(0x200b);
+function isPunctCh(ch) {            // ASCII punctuation = the characters a backslash may escape
+  var c = ch.charCodeAt(0);
+  return (c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126);
+}
+function isAlnumCh(ch) { return !!ch && /[0-9A-Za-z]/.test(ch); }
+function hasNotes(t) { return !!(t.notes && t.notes.trim()); }
+
+/* ---- Markdown -> blocks -> DOM ---- */
+function findBoldClose(s, from) {   // index of the closing ** (skipping escapes and code spans), or -1
+  var k = from;
+  while (k < s.length) {
+    var ch = s.charAt(k);
+    if (ch === '\\' && k + 1 < s.length && isPunctCh(s.charAt(k + 1))) { k += 2; continue; }
+    if (ch === BT) { var j = s.indexOf(BT, k + 1); if (j > k + 1) { k = j + 1; continue; } }
+    if (ch === '*' && s.charAt(k + 1) === '*') return k;
+    k++;
+  }
+  return -1;
+}
+function parseInline(s, inBold) {   // -> runs [{t, b, c}]
+  var out = [], buf = '', i = 0;
+  function flush() { if (buf) { out.push({ t: buf, b: inBold, c: false }); buf = ''; } }
+  while (i < s.length) {
+    var ch = s.charAt(i);
+    if (ch === '\\' && i + 1 < s.length && isPunctCh(s.charAt(i + 1))) { buf += s.charAt(i + 1); i += 2; continue; }
+    if (ch === BT) {
+      var j = s.indexOf(BT, i + 1);
+      if (j > i + 1) { flush(); out.push({ t: s.slice(i + 1, j), b: inBold, c: true }); i = j + 1; continue; }
+    }
+    if (!inBold && ch === '*' && s.charAt(i + 1) === '*') {
+      var e = findBoldClose(s, i + 2);
+      if (e > i + 2) { flush(); parseInline(s.slice(i + 2, e), true).forEach(function (r) { out.push(r); }); i = e + 2; continue; }
+    }
+    buf += ch; i++;
+  }
+  flush();
+  return out;
+}
+function mdToBlocks(md) {           // -> [{k:'h1'|'h2'|'p', runs} | {k:'ul'|'ol', items:[runs]}]
+  var blocks = [], list = null;
+  String(md || '').replace(/\r/g, '').split('\n').forEach(function (raw) {
+    var m;
+    if ((m = /^\s*(#{1,6})[ \t]+(.*)$/.exec(raw))) {
+      list = null;
+      var runs = parseInline(m[2].trim(), false);
+      if (m[2].trim()) blocks.push({ k: m[1].length === 1 ? 'h1' : 'h2', runs: runs });
+    } else if ((m = /^\s*[-*+][ \t]+(.*)$/.exec(raw))) {
+      if (!list || list.k !== 'ul') { list = { k: 'ul', items: [] }; blocks.push(list); }
+      if (m[1].trim()) list.items.push(parseInline(m[1].trim(), false));
+    } else if ((m = /^\s*\d+[.)][ \t]+(.*)$/.exec(raw))) {
+      if (!list || list.k !== 'ol') { list = { k: 'ol', items: [] }; blocks.push(list); }
+      if (m[1].trim()) list.items.push(parseInline(m[1].trim(), false));
+    } else if (!raw.trim()) {
+      list = null;
+    } else {
+      list = null;
+      blocks.push({ k: 'p', runs: parseInline(raw.trim(), false) });
+    }
+  });
+  return blocks.filter(function (b) { return b.items ? b.items.length : true; });
+}
+function runsToNodes(runs) {        // built with createElement/createTextNode only, never innerHTML
+  var frag = document.createDocumentFragment(), strong = null;
+  runs.forEach(function (r) {
+    var node = r.c ? h('code', { text: r.t }) : document.createTextNode(r.t);
+    if (r.b) { if (!strong) { strong = document.createElement('strong'); frag.appendChild(strong); } strong.appendChild(node); }
+    else { strong = null; frag.appendChild(node); }
+  });
+  return frag;
+}
+function blocksToDom(blocks, root) {
+  root.textContent = '';
+  blocks.forEach(function (b) {
+    if (b.items) {
+      var l = document.createElement(b.k);
+      b.items.forEach(function (runs) { var li = document.createElement('li'); li.appendChild(runsToNodes(runs)); l.appendChild(li); });
+      root.appendChild(l);
+    } else {
+      var el = document.createElement(b.k);
+      el.appendChild(runsToNodes(b.runs));
+      root.appendChild(el);
+    }
+  });
+  if (!root.firstChild) root.appendChild(h('p', null, [document.createElement('br')]));
+}
+function mdToDom(md, root) { blocksToDom(mdToBlocks(md), root); }
+
+/* ---- DOM -> blocks (this is also the whitelist sanitiser) -> Markdown ---- */
+var INLINE_TAGS = { b: 1, strong: 1, code: 1, span: 1, i: 1, em: 1, u: 1, s: 1, strike: 1, del: 1, ins: 1, a: 1, font: 1, sub: 1, sup: 1, mark: 1, small: 1, abbr: 1, cite: 1, q: 1, kbd: 1, samp: 1, var: 1, big: 1, tt: 1, label: 1 };
+var SKIP_TAGS = { script: 1, style: 1, template: 1, noscript: 1, iframe: 1, object: 1, embed: 1, head: 1, title: 1, meta: 1, link: 1 };
+function isBoldCss(el) {
+  var fw = el.style && el.style.fontWeight;
+  return fw === 'bold' || fw === 'bolder' || (+fw >= 600);
+}
+function gatherInline(node, b, c, out) {   // flatten to runs; unknown tags contribute their text only; <br> -> {br:true}
+  for (var n = node.firstChild; n; n = n.nextSibling) {
+    if (n.nodeType === 3) { out.push({ t: n.nodeValue, b: b, c: c }); continue; }
+    if (n.nodeType !== 1) continue;
+    var tag = n.nodeName.toLowerCase();
+    if (SKIP_TAGS[tag]) continue;
+    if (tag === 'br') { out.push({ br: true }); continue; }
+    var nb = b || tag === 'b' || tag === 'strong' || isBoldCss(n), nc = c || tag === 'code';
+    gatherInline(n, nb, nc, out);
+    if (!INLINE_TAGS[tag]) out.push({ t: ' ', b: false, c: false });   // a stray block tag inside inline context: keep words apart
+  }
+}
+function cleanRuns(rs) {
+  var out = [];
+  rs.forEach(function (r) {
+    var t = r.t.replace(/\u200b/g, '').replace(/\u00a0/g, ' ').replace(/[\r\n\t]+/g, ' ');
+    if (!t) return;
+    var c = r.c;
+    if (c && (t.indexOf(BT) >= 0 || !t.trim())) c = false;      // cannot be a single-backtick span: fall back to plain text
+    if (c) {                                                    // whitespace at a code edge goes outside the span
+      var m1 = /^\s+/.exec(t), m2 = /\s+$/.exec(t);
+      if (m1) out.push({ t: m1[0], b: r.b, c: false });
+      out.push({ t: t.trim(), b: r.b, c: true });
+      if (m2) out.push({ t: m2[0], b: r.b, c: false });
+    } else out.push({ t: t, b: r.b, c: false });
+  });
+  var merged = [];
+  out.forEach(function (r) {
+    var last = merged[merged.length - 1];
+    if (last && last.b === r.b && last.c === r.c) last.t += r.t; else merged.push({ t: r.t, b: r.b, c: r.c });
+  });
+  return merged;
+}
+function trimRuns(rs) {             // {lead, runs, trail}: whitespace at plain-text edges moves out of the span
+  rs = rs.map(function (r) { return { t: r.t, b: r.b, c: r.c }; });
+  var lead = '', trail = '', m;
+  while (rs.length && !rs[0].c) {
+    if ((m = /^\s+/.exec(rs[0].t))) { lead += m[0]; rs[0].t = rs[0].t.slice(m[0].length); }
+    if (!rs[0].t) rs.shift(); else break;
+  }
+  while (rs.length && !rs[rs.length - 1].c) {
+    var last = rs[rs.length - 1];
+    if ((m = /\s+$/.exec(last.t))) { trail = m[0] + trail; last.t = last.t.slice(0, last.t.length - m[0].length); }
+    if (!last.t) rs.pop(); else break;
+  }
+  return { lead: lead, runs: rs, trail: trail };
+}
+function escText(s) {
+  var o = '';
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if (ch === '\\' || ch === '*' || ch === BT || ch === '<' || ch === '[') o += '\\' + ch;
+    else if (ch === '_' && !(isAlnumCh(s.charAt(i - 1)) && isAlnumCh(s.charAt(i + 1)))) o += '\\_';
+    else o += ch;
+  }
+  return o;
+}
+function runsToMd(runs) {
+  var rs = trimRuns(cleanRuns(runs)).runs, out = '', i = 0;
+  function piece(r) { return r.c ? BT + r.t + BT : escText(r.t); }
+  while (i < rs.length) {
+    if (!rs[i].b) { out += piece(rs[i]); i++; continue; }
+    var seg = [];
+    while (i < rs.length && rs[i].b) { seg.push(rs[i]); i++; }
+    var tr = trimRuns(seg);
+    out += tr.lead + (tr.runs.length ? '**' + tr.runs.map(piece).join('') + '**' : '') + tr.trail;
+  }
+  if (/^[#\-+>]/.test(out)) out = '\\' + out;
+  else out = out.replace(/^(\d+)([.)])/, '$1\\$2');
+  return out;
+}
+function splitOnBr(out) {           // runs with {br} markers -> array of run arrays
+  var parts = [[]];
+  out.forEach(function (r) { if (r.br) parts.push([]); else parts[parts.length - 1].push(r); });
+  return parts;
+}
+function brToSpace(out) { return out.map(function (r) { return r.br ? { t: ' ', b: false, c: false } : r; }); }
+function listItemsFrom(listEl, items) {
+  for (var li = listEl.firstChild; li; li = li.nextSibling) {
+    if (li.nodeType !== 1) continue;
+    var nested = [], runs = [];
+    // an item's own text only; nested lists are appended as further items afterwards (this format has no nesting)
+    for (var n = li.firstChild; n; n = n.nextSibling) {
+      var nt = n.nodeName.toLowerCase();
+      if (n.nodeType === 1 && (nt === 'ul' || nt === 'ol')) nested.push(n);
+      else if (n.nodeType === 3) runs.push({ t: n.nodeValue, b: false, c: false });
+      else if (n.nodeType === 1) { var w = document.createElement('div'); w.appendChild(n.cloneNode(true)); gatherInline(w, false, false, runs); }
+    }
+    items.push(brToSpace(runs));
+    nested.forEach(function (nl) { listItemsFrom(nl, items); });
+  }
+}
+function domToBlocks(root) {
+  var blocks = [], loose = [];
+  function flushLoose() {
+    if (!loose.length) return;
+    var tmp = document.createElement('div');
+    loose.forEach(function (n) { tmp.appendChild(n.cloneNode(true)); });
+    loose = [];
+    var rs = []; gatherInline(tmp, false, false, rs);
+    splitOnBr(rs).forEach(function (part) { blocks.push({ k: 'p', runs: part }); });
+  }
+  function hasBlockKid(el) {
+    for (var n = el.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 1 && !INLINE_TAGS[n.nodeName.toLowerCase()] && n.nodeName.toLowerCase() !== 'br' && !SKIP_TAGS[n.nodeName.toLowerCase()]) return true;
+    }
+    return false;
+  }
+  function walk(parent) {
+    for (var n = parent.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 3) { loose.push(n); continue; }
+      if (n.nodeType !== 1) continue;
+      var tag = n.nodeName.toLowerCase();
+      if (SKIP_TAGS[tag]) continue;
+      if (tag === 'br' || INLINE_TAGS[tag]) { loose.push(n); continue; }
+      flushLoose();
+      if (tag === 'h1' || tag === 'h2') {
+        var rs = []; gatherInline(n, false, false, rs);
+        blocks.push({ k: tag, runs: brToSpace(rs) });
+      } else if (tag === 'ul' || tag === 'ol') {
+        var items = []; listItemsFrom(n, items);
+        blocks.push({ k: tag, items: items });
+      } else if (hasBlockKid(n)) {
+        walk(n); flushLoose();
+      } else {                                    // p, div, h3..h6, blockquote, pre, ...: text only, as a paragraph
+        var rp = []; gatherInline(n, false, false, rp);
+        splitOnBr(rp).forEach(function (part) { blocks.push({ k: 'p', runs: part }); });
+      }
+    }
+  }
+  walk(root); flushLoose();
+  return blocks;
+}
+function blocksToMd(blocks) {
+  var norm = [];
+  blocks.forEach(function (b) {
+    if (b.items) {
+      var items = b.items.map(runsToMd).filter(function (s) { return s.trim(); });
+      if (!items.length) return;
+      var last = norm[norm.length - 1];
+      if (last && last.items && last.k === b.k) last.items = last.items.concat(items);   // adjacent same-kind lists are one list in Markdown
+      else norm.push({ k: b.k, items: items });
+    } else {
+      var s = runsToMd(b.runs);
+      if (s.trim()) norm.push({ k: b.k, s: s });
+    }
+  });
+  return norm.map(function (b) {
+    if (b.items) return b.items.map(function (s, i) { return (b.k === 'ul' ? '- ' : (i + 1) + '. ') + s; }).join('\n');
+    return (b.k === 'h1' ? '# ' : b.k === 'h2' ? '## ' : '') + b.s;
+  }).join('\n\n');
+}
+function domToMd(root) { return blocksToMd(domToBlocks(root)); }
+function canonMd(md) { return blocksToMd(mdToBlocks(md)); }
+
+/* ---- the modal ---- */
+var nm = { id: null, ed: null, bar: {} };
+function nmOpen() { return nm.id !== null; }
+function edRange() {
+  var s = window.getSelection();
+  if (!s || !s.rangeCount) return null;
+  var r = s.getRangeAt(0);
+  return nm.ed && nm.ed.contains(r.commonAncestorContainer) ? r : null;
+}
+function ancestorsOf(node) {
+  var a = [];
+  for (var n = node; n && n !== nm.ed; n = n.parentNode) if (n.nodeType === 1) a.push(n);
+  return a;
+}
+function nmFormatState() {
+  var r = edRange(), st = { h1: false, h2: false, ul: false, ol: false, b: false, c: false };
+  if (!r) return st;
+  var anc = ancestorsOf(r.startContainer), head = false;
+  anc.forEach(function (el) {
+    var tag = el.nodeName.toLowerCase();
+    if (tag === 'h1') { st.h1 = true; head = true; }
+    if (tag === 'h2') { st.h2 = true; head = true; }
+    if (tag === 'ul') st.ul = true;
+    if (tag === 'ol') st.ol = true;
+    if (tag === 'b' || tag === 'strong' || isBoldCss(el)) st.b = true;
+    if (tag === 'code') st.c = true;
+  });
+  if (!st.b && !head && r.collapsed) { try { st.b = document.queryCommandState('bold'); } catch (err) { /* ignore */ } }
+  return st;
+}
+function nmSyncBar() {
+  if (!nmOpen()) return;
+  var st = nmFormatState();
+  Object.keys(nm.bar).forEach(function (k) {
+    nm.bar[k].classList.toggle('on', !!st[k]);
+    nm.bar[k].setAttribute('aria-pressed', st[k] ? 'true' : 'false');
+  });
+}
+/* make every top-level child one of h1/h2/p/ul/ol: loose text/inline runs -> p, div -> p */
+function nmEnsureBlocks() {
+  var ed = nm.ed, n = ed.firstChild;
+  while (n) {
+    var next = n.nextSibling, tag = n.nodeType === 1 ? n.nodeName.toLowerCase() : '';
+    if (tag === 'h1' || tag === 'h2' || tag === 'p' || tag === 'ul' || tag === 'ol') { n = next; continue; }
+    if (tag === 'div') {
+      var p = document.createElement('p');
+      while (n.firstChild) p.appendChild(n.firstChild);
+      ed.insertBefore(p, n); ed.removeChild(n); n = next; continue;
+    }
+    var wrap = document.createElement('p');
+    ed.insertBefore(wrap, n);
+    while (n && !(n.nodeType === 1 && /^(h1|h2|p|ul|ol|div)$/.test(n.nodeName.toLowerCase()))) {
+      var nn = n.nextSibling; wrap.appendChild(n); n = nn;
+    }
+  }
+  if (!ed.firstChild) ed.appendChild(h('p', null, [document.createElement('br')]));
+}
+function lineElOf(node) {           // the block line (h1/h2/p/li) a node lives in
+  for (var n = node; n && n !== nm.ed; n = n.parentNode) {
+    if (n.nodeType !== 1) continue;
+    var tag = n.nodeName.toLowerCase();
+    if (tag === 'li' || (n.parentNode === nm.ed && /^(h1|h2|p)$/.test(tag))) return n;
+  }
+  return null;
+}
+function selectedLines(r) {
+  var lines = [];
+  Array.prototype.forEach.call(nm.ed.children, function (c) {
+    var tag = c.nodeName.toLowerCase(), cands = (tag === 'ul' || tag === 'ol') ? Array.prototype.slice.call(c.children) : [c];
+    cands.forEach(function (el) {
+      var lr = document.createRange(); lr.selectNodeContents(el);
+      var hit = r.collapsed
+        ? el.contains(r.startContainer)
+        : (r.compareBoundaryPoints(Range.END_TO_START, lr) < 0 && r.compareBoundaryPoints(Range.START_TO_END, lr) > 0);
+      if (hit) lines.push(el);
+    });
+  });
+  if (!lines.length) {
+    var one = lineElOf(r.startContainer);
+    if (!one && r.startContainer === nm.ed) {          // caret sits on the editor itself: use the nearest child
+      var kid = nm.ed.children[Math.min(r.startOffset, nm.ed.children.length - 1)];
+      if (kid) one = /^(ul|ol)$/.test(kid.nodeName.toLowerCase()) ? kid.lastElementChild : kid;
+    }
+    if (one) lines.push(one);
+  }
+  return lines;
+}
+function lineKind(el) { return el.nodeName.toLowerCase() === 'li' ? el.parentNode.nodeName.toLowerCase() : el.nodeName.toLowerCase(); }
+function liToP(li, moved) {         // pull one <li> out of its list, splitting the list around it
+  var list = li.parentNode, after = [];
+  for (var n = li.nextSibling; n; n = n.nextSibling) after.push(n);
+  var p = document.createElement('p');
+  while (li.firstChild) p.appendChild(li.firstChild);
+  list.parentNode.insertBefore(p, list.nextSibling);
+  if (after.length) {
+    var l2 = document.createElement(list.nodeName.toLowerCase());
+    after.forEach(function (x) { l2.appendChild(x); });
+    p.parentNode.insertBefore(l2, p.nextSibling);
+  }
+  list.removeChild(li);
+  if (!list.firstChild) list.parentNode.removeChild(list);
+  moved.set(li, p);
+  return p;
+}
+function retag(el, tag, moved) {
+  var ne = document.createElement(tag);
+  while (el.firstChild) ne.appendChild(el.firstChild);
+  el.parentNode.replaceChild(ne, el);
+  moved.set(el, ne);
+  return ne;
+}
+function mergeAdjacentLists() {
+  var n = nm.ed.firstChild;
+  while (n) {
+    var next = n.nextSibling;
+    if (next && n.nodeType === 1 && next.nodeType === 1 && /^(ul|ol)$/.test(n.nodeName.toLowerCase()) && n.nodeName === next.nodeName) {
+      while (next.firstChild) n.appendChild(next.firstChild);
+      nm.ed.removeChild(next);
+      continue;
+    }
+    n = next;
+  }
+}
+function caretAtEnd(el) {          // caret at the end of the last text in el (or at its start if there is no text)
+  var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), last = null, n;
+  while ((n = w.nextNode())) last = n;
+  var r = document.createRange();
+  if (last) { r.setStart(last, last.nodeValue.length); } else { r.setStart(el, 0); }
+  r.collapse(true);
+  var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function nmToggleBlock(kind) {
+  nm.ed.focus();
+  nmEnsureBlocks();
+  var r = edRange();
+  if (!r) { caretAtEnd(nm.ed.lastElementChild || nm.ed); r = edRange(); if (!r) return; }
+  var s = window.getSelection(), a = [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset];
+  var lines = selectedLines(r);
+  if (!lines.length) return;
+  var same = lines.every(function (l) { return lineKind(l) === kind; });
+  var target = same ? 'p' : kind, moved = new Map(), last = null;
+  var ps = lines.map(function (l) {
+    var el = l.nodeName.toLowerCase() === 'li' ? liToP(l, moved) : l;
+    return el;
+  });
+  ps.forEach(function (el) {
+    var tag = el.nodeName.toLowerCase(), ne = el;
+    if (target === 'ul' || target === 'ol') {
+      var list = document.createElement(target), li = document.createElement('li');
+      while (el.firstChild) li.appendChild(el.firstChild);
+      list.appendChild(li);
+      el.parentNode.replaceChild(list, el);
+      moved.set(el, li); ne = li;
+    } else if (tag !== target) ne = retag(el, target, moved);
+    last = ne;
+  });
+  mergeAdjacentLists();
+  function fix(n) { while (moved.has(n)) n = moved.get(n); return n; }
+  try {
+    var an = fix(a[0]), fn = fix(a[2]);
+    if (an && fn && an !== nm.ed && fn !== nm.ed && nm.ed.contains(an) && nm.ed.contains(fn)) s.setBaseAndExtent(an, Math.min(a[1], an.nodeType === 3 ? an.nodeValue.length : an.childNodes.length), fn, Math.min(a[3], fn.nodeType === 3 ? fn.nodeValue.length : fn.childNodes.length));
+    else throw new Error('detached');
+  } catch (err) {
+    caretAtEnd(last);
+  }
+  nmSyncBar();
+}
+function nmToggleBold() {
+  nm.ed.focus();
+  nmEnsureBlocks();
+  document.execCommand('bold');
+  nmSyncBar();
+}
+function nmToggleCode() {
+  nm.ed.focus();
+  nmEnsureBlocks();
+  var r = edRange(), s = window.getSelection();
+  if (!r) return;
+  var inCode = null;
+  ancestorsOf(r.startContainer).forEach(function (el) { if (!inCode && el.nodeName.toLowerCase() === 'code') inCode = el; });
+  var nr = document.createRange();
+  if (inCode) {
+    if (r.collapsed) {            // step out of the code span, caret lands just after it
+      var nx = inCode.nextSibling;
+      if (!(nx && nx.nodeType === 3 && nx.nodeValue.charAt(0) === ZWSP)) { nx = document.createTextNode(ZWSP); inCode.parentNode.insertBefore(nx, inCode.nextSibling); }
+      nr.setStart(nx, 1); nr.collapse(true);
+    } else {                      // unwrap
+      var first = inCode.firstChild, lastN = inCode.lastChild;
+      while (inCode.firstChild) inCode.parentNode.insertBefore(inCode.firstChild, inCode);
+      inCode.parentNode.removeChild(inCode);
+      if (first && lastN) { nr.setStartBefore(first); nr.setEndAfter(lastN); } else nr.collapse(true);
+    }
+  } else if (r.collapsed) {
+    var c = document.createElement('code');
+    c.appendChild(document.createTextNode(ZWSP));
+    r.insertNode(c);
+    nr.setStart(c.firstChild, 1); nr.collapse(true);
+  } else {
+    var l1 = lineElOf(r.startContainer), l2 = lineElOf(r.endContainer);
+    if (l1 !== l2) return;        // inline code does not span blocks
+    var c2 = document.createElement('code');
+    c2.appendChild(r.extractContents());
+    r.insertNode(c2);
+    nr.selectNodeContents(c2);
+  }
+  s.removeAllRanges(); s.addRange(nr);
+  nmSyncBar();
+}
+function nmInsertPlain(text) {
+  var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  lines.forEach(function (ln, i) {
+    if (i > 0) document.execCommand('insertParagraph');
+    if (ln) document.execCommand('insertText', false, ln);
+  });
+}
+function nmClose() {
+  var box = document.getElementById('nm');
+  box.hidden = true;
+  nm.id = null;
+  nm.ed.textContent = '';
+}
+function nmSave() {
+  if (!nmOpen()) return;
+  var id = nm.id, t = getTask(id);
+  var md = domToMd(nm.ed);
+  nmClose();
+  if (!t) return;
+  if (canonMd(t.notes || '') === md) { showToast(['备注没有变化'], null); return; }   // semantically unchanged -> no write, no history
+  commit([{ id: id, patch: { notes: md } }]);
+}
+function openNote(id) {
+  var t = getTask(id);
+  if (!t) return;
+  closeMenu();
+  nm.id = id;
+  document.getElementById('nm-title').textContent = t.title;
+  mdToDom(t.notes || '', nm.ed);
+  document.getElementById('nm').hidden = false;
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (err) { /* ignore */ }
+  nm.ed.scrollTop = 0;
+  nm.ed.focus();
+  var lastBlock = nm.ed.lastElementChild;           // caret at the end of the content
+  if (lastBlock && /^(ul|ol)$/.test(lastBlock.nodeName.toLowerCase())) lastBlock = lastBlock.lastElementChild;
+  caretAtEnd(lastBlock || nm.ed);
+  nmSyncBar();
+}
+function initNoteModal() {
+  var box = document.getElementById('nm'), ed = document.getElementById('nm-ed');
+  nm.ed = ed;
+  var bar = document.getElementById('nm-bar');
+  [['h1', 'H1', '一级标题', function () { nmToggleBlock('h1'); }],
+   ['h2', 'H2', '二级标题', function () { nmToggleBlock('h2'); }],
+   ['b', 'B', '加粗 · Ctrl/⌘+B', nmToggleBold],
+   ['ul', '• 列表', '无序列表', function () { nmToggleBlock('ul'); }],
+   ['ol', '1. 列表', '有序列表', function () { nmToggleBlock('ol'); }],
+   ['c', '</>', '行内代码 · Ctrl/⌘+E', nmToggleCode]
+  ].forEach(function (d) {
+    var b = h('button', { class: 'nb nb-' + d[0], type: 'button', text: d[1], title: d[2], 'aria-label': d[2], 'aria-pressed': 'false' });
+    b.onmousedown = function (e) { e.preventDefault(); };          // keep the selection inside the editor
+    b.onclick = function () { d[3](); };
+    bar.appendChild(b);
+    nm.bar[d[0]] = b;
+  });
+  box.addEventListener('mousedown', function (e) { if (e.target === box) nmClose(); });
+  document.getElementById('nm-x').onclick = nmClose;
+  document.getElementById('nm-cancel').onclick = nmClose;
+  document.getElementById('nm-save').onclick = nmSave;
+  ed.addEventListener('keydown', function (e) {
+    var mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
+    if (mod && k === 'enter') { e.preventDefault(); nmSave(); }
+    else if (mod && !e.shiftKey && !e.altKey && k === 'b') { e.preventDefault(); nmToggleBold(); }
+    else if (mod && !e.shiftKey && !e.altKey && k === 'e') { e.preventDefault(); nmToggleCode(); }
+    else if (mod && (k === 'i' || k === 'u')) e.preventDefault();   // no italic / underline
+  });
+  ed.addEventListener('paste', function (e) {                       // plain text only, never external HTML
+    e.preventDefault();
+    var text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+    nmInsertPlain(text);
+  });
+  ed.addEventListener('drop', function (e) { e.preventDefault(); });
+  ed.addEventListener('dragover', function (e) { e.preventDefault(); });
+  ed.addEventListener('beforeinput', function (e) {
+    if (/^format(Italic|Underline|StrikeThrough|Superscript|Subscript|FontName|FontSize|FontColor|BackColor|JustifyCenter|JustifyFull|JustifyLeft|JustifyRight|Indent|Outdent)$/.test(e.inputType || '')) e.preventDefault();
+  });
+  ed.addEventListener('keyup', nmSyncBar);
+  ed.addEventListener('mouseup', nmSyncBar);
+  ed.addEventListener('input', nmSyncBar);
+  document.addEventListener('selectionchange', nmSyncBar);
+}
+
+/* ---- thread: dot (explicit per-thread color) + name label ---- */
+function dotEl(key, tip) {
+  var th = key && THREADS[key];
+  var d = h('span', { class: 'dot' });
+  if (th) d.style.background = th.color;
+  if (th && tip) d.setAttribute('data-tip', th.title);
+  return d;
+}
+function threadLabel(key) {   // static label (group heads)
+  var th = key && THREADS[key];
+  return h('span', { class: 'tl' + (th ? '' : ' none'), title: th ? th.title : '未分类 · 没有主题' }, [dotEl(key), h('span', { class: 'n', text: th ? th.short : '未分类' })]);
+}
+function threadBtn(t) {       // the tag on a card: click = 换主题 menu. 无主题 shows as a dim 未分类 tag.
+  var th = THREADS[t.thread];
+  return h('button', { class: 'tl tlb mv' + (th ? '' : ' none'), type: 'button', draggable: 'false', title: (th ? th.title : '未分类') + ' · 点击换主题',
+    onclick: function (e) { e.stopPropagation(); openThreadMenu(e.currentTarget, t.id); } },
+    [dotEl(th ? t.thread : null), h('span', { class: 'n', text: th ? th.short : '未分类' })]);
+}
+function threadDot(thread) { return dotEl(thread, true); }
+function dueChip(t) {
+  if (!t.due || t.status === 'done') return null;
+  var d = daysBetween(TODAY, t.due);
+  var cls = 'chip due' + (d <= 0 ? ' now' : d <= 3 ? ' soon' : '');
+  return h('span', { class: cls, text: d === 0 ? 'due 今天' : 'due ' + md(t.due) });
+}
+/* A widget's groupBy already says which dimension each group is (the group head shows it), so the card must not
+   repeat that dimension. ctxDims(cfg) -> { <dim>: true } is passed to card() as o.hide; card() skips every dim in it. */
+function ctxDims(cfg) {
+  var d = {};
+  if (cfg && cfg.groupBy) d[cfg.groupBy] = true;
+  return d;
+}
+function withHide(o, hide) {
+  var r = {};
+  Object.keys(o || {}).forEach(function (k) { r[k] = o[k]; });
+  r.hide = hide;
+  return r;
+}
+function card(t, o) {
+  o = o || {};
+  var hide = o.hide || {};
+  var done = t.status === 'done', has = hasNotes(t);
+  var c = h('div', { class: 'card st-' + t.status + (flash[t.id] > Date.now() ? ' flash' : ''), draggable: 'true', 'data-id': t.id });
+  c.appendChild(h('button', { class: 'chk mv', type: 'button', draggable: 'false', 'aria-label': done ? '重开' : '完成', title: done ? '已完成 · 点击重开' : '点击完成',
+    onclick: function (e) { e.stopPropagation(); completeClick(t.id, e.currentTarget); } }));
+  c.appendChild(h('span', { class: 't' }, [
+    h('span', { class: 'tt', text: t.title, title: '点击打开备注', onclick: function () { openNote(t.id); } }),
+    h('button', { class: 'ni' + (has ? '' : ' ghost'), type: 'button', text: '☰', draggable: 'false', 'aria-label': has ? '备注' : '添加备注',
+      title: has ? '这条任务有备注 · 点开' : '添加备注', onclick: function (e) { e.stopPropagation(); openNote(t.id); } }),
+    parentLine(t)
+  ]));
+  var pc = progChip(t);
+  if (pc) c.appendChild(pc);
+  if (!hide.thread) c.appendChild(threadBtn(t));
+  if (o.overdue) c.appendChild(h('span', { class: 'chip over', text: '逾期 ' + overdueDays(t) + ' 天' }));
+  if (o.when) c.appendChild(h('span', { class: 'chip when', text: fmtDoOn(t.do_on) }));
+  if (t.status === 'doing') c.appendChild(h('span', { class: 'chip doing', text: '进行中' }));
+  if (t.status === 'blocked') c.appendChild(h('span', { class: 'chip blocked', text: '阻塞' }));
+  var dc = hide.due ? null : dueChip(t);
+  if (dc) c.appendChild(dc);
+  if (!o.mini) { var ac = actionsFor(t, !!hide.thread); if (ac.firstChild) c.appendChild(ac); }
+  return c;
+}
+function miniCard(t, inBand) {
+  var c = h('div', { class: 'card st-' + t.status + (flash[t.id] > Date.now() ? ' flash' : ''), draggable: 'true', 'data-id': t.id });
+  c.appendChild(threadDot(t.thread));
+  c.appendChild(h('span', { class: 't' }, [t.title, inBand ? null : parentLine(t)]));
+  return c;
+}
+
+/* =====================================================================
+   Zones
+   ===================================================================== */
+function mkZone(type, extra, cls, dir) {
+  var z = h('div', { class: 'zone' + (cls ? ' ' + cls : '') });
+  z.dataset.zone = type;
+  if (extra && extra.week) z.dataset.week = extra.week;
+  if (extra && extra.date) z.dataset.date = extra.date;
+  if (dir) z.dataset.dir = dir;
+  return z;
+}
+function zoneDoOn(z) {
+  var t = z.dataset.zone;
+  if (t === 'today') return TODAY;
+  if (t === 'float' || t === 'band') return z.dataset.week;
+  if (t === 'day') return z.dataset.date;
+  return null; // inbox / someday (both: empty do_on; status tells them apart)
+}
+function fillCards(z, list, empty, o) {
+  list.forEach(function (t) { z.appendChild(card(t, o)); });
+  if (!list.length && empty) z.appendChild(h('div', { class: 'empty', text: empty }));
+}
+
+/* ---- groupBy: 'thread' — generic for any list widget; the renderer reads it from the widget cfg ---- */
+function threadGroups(list) {
+  var keys = Object.keys(THREADS).concat([null]);   // 未分类 (null) is a normal group, fixed last
+  var out = [];
+  keys.forEach(function (k) {
+    var g = list.filter(function (t) { return (THREADS[t.thread] ? t.thread : null) === k; });
+    if (g.length) out.push({ key: k, list: g });
+  });
+  return out;
+}
+function groupHead(g) {
+  return h('div', { class: 'gh' }, [threadLabel(g.key), h('span', { text: g.list.length + ' 项' })]);
+}
+function fillList(body, type, cfg, list, empty, o) {
+  if (cfg.groupBy === 'thread' && list.length) {
+    var go = withHide(o, ctxDims(cfg));
+    threadGroups(list).forEach(function (g) {
+      var z = mkZone(type, null, 'thgrp');
+      z.appendChild(groupHead(g));
+      g.list.forEach(function (t) { z.appendChild(card(t, go)); });
+      body.appendChild(z);
+    });
+  } else {
+    var z1 = mkZone(type);
+    fillCards(z1, list, empty, o);
+    body.appendChild(z1);
+  }
+}
+
+/* =====================================================================
+   Widgets (registry-driven; workspace is plain data)
+   ===================================================================== */
+/* The whole workbench layout is this data. Renderer rules:
+   - viewport >= breakpoint: one grid track per column, track width = spans[col.span] (fr weights)
+   - narrower: every column is flattened into one stack, in column order, then widget order.
+   - per widget: groupBy: 'thread' groups its list by thread; filter: { thread: 'product' } shows only that thread.
+   Moving a widget between columns / adding a column / grouping / filtering = edit this object only. */
+var workspace = {
+  breakpoint: 1180,
+  spans: { main: 58, side: 42 },
+  columns: [
+    { span: 'main', widgets: [
+      { widget: 'TodayList', title: '今日待办', groupBy: 'thread' }   // includes the overdue block; the top-bar switch flips groupBy
+    ] },
+    { span: 'side', widgets: [
+      { widget: 'WeekList',  title: '本周待办' },
+      { widget: 'Inbox',     title: '收件箱' },
+      { widget: 'Someday',   title: '待定' }
+    ] }
+  ]
+};
+
+var nextWeekOpen = false;
+var foldOpen = {};            // WeekList: day groups whose "already shown above" tasks are expanded, keyed by date
+var doneOpen = {};            // WeekList: day groups whose completed tasks are expanded, keyed by date
+var openRuns = {};            // WeekList: expanded empty-day runs, keyed by the run's first date
+var view = 'work';
+var calMonth = '2026-12';
+
+function tName(k) { return k === UNCAT ? '未分类' : (THREADS[k] ? THREADS[k].short : null); }
+function filterBadge(cfg) {
+  var names = [];
+  if (threadFilter && tName(threadFilter)) names.push(tName(threadFilter));
+  if (cfg.filter && cfg.filter.thread && tName(cfg.filter.thread) && cfg.filter.thread !== threadFilter) names.push(tName(cfg.filter.thread));
+  return names.length ? h('span', { class: 'chip when', text: '主题：' + names.join(' + ') }) : null;
+}
+function widgetFrame(cfg, cls, subText, count, extraBtns) {
+  var btns = h('div', { class: 'btns' }, extraBtns || []);
+  btns.appendChild(h('button', { class: 'hbtn ctxbtn', type: 'button', text: '✦ 指令', title: '对这个 widget 下指令',
+    onclick: function () { openCapture(cfg); } }));
+  var head = h('div', { class: 'wh' }, [
+    h('h2', { text: cfg.title }),
+    count !== null && count !== undefined ? h('span', { class: 'count', text: String(count) }) : null,
+    cfg.groupBy === 'thread' ? h('span', { class: 'chip grp', text: '按主题分组' }) : null,
+    filterBadge(cfg),
+    subText ? h('span', { class: 'sub', text: subText }) : null,
+    btns
+  ]);
+  return h('section', { class: 'widget ' + cls }, [head]);
+}
+
+/* ---- TodayList (with the overdue block inside) ---- */
+function todayVisible() { return tasksOn(TODAY); }
+function ctxToday() {
+  var od = overdueTasks().length, td = todayVisible().length;
+  return { name: 'TodayList', filter: 'do_on == ' + TODAY + '；逾期区：do_on < 今天 且 status ∈ {todo, doing}', count: td + od, note: '今日 ' + td + ' + 逾期 ' + od };
+}
+function renderToday(cfg) {
+  var wrap = h('div', {});
+  var od = overdueTasks();
+  if (od.length) {
+    var box = h('div', { class: 'overdue-box' });
+    box.appendChild(h('div', { class: 'sec-h' }, [
+      h('b', { text: '逾期 ' + od.length + ' 项' }),
+      h('span', { class: 'hint', text: '不会自动顺延 · 拖到今天=认领，拖到' + weekDemoteLabel() + '=降精度' })
+    ]));
+    var ob = h('div', { class: 'wb' });
+    if (cfg.groupBy === 'thread') {
+      var oo = withHide({ overdue: true }, ctxDims(cfg));
+      threadGroups(od).forEach(function (g) {
+        ob.appendChild(groupHead(g));
+        g.list.forEach(function (t) { ob.appendChild(card(t, oo)); });
+      });
+    } else od.forEach(function (t) { ob.appendChild(card(t, { overdue: true })); });
+    box.appendChild(ob);
+    wrap.appendChild(box);
+  }
+  var list = todayVisible();
+  var open = list.filter(function (t) { return t.status !== 'done'; }).length;
+  var w = widgetFrame(cfg, 'hero', TODAY.slice(5).replace('-', '/') + ' ' + wdName(TODAY) + hiddenNote('today'), open + ' 项待办', null);
+  var todaysEvents = events.filter(function (e) { return e.date === TODAY && evVisible(e); });
+  todaysEvents.forEach(function (e) {
+    w.appendChild(h('div', { class: 'evstrip' }, [
+      h('span', { class: 'ev k-' + e.kind, text: KIND_LABEL[e.kind] }),
+      h('b', { text: e.title })
+    ]));
+  });
+  var body = h('div', { class: 'wb' });
+  fillList(body, 'today', cfg, list, '今天还没认领任何事 · 拖到这里 = 认领');
+  w.appendChild(body);
+  wrap.appendChild(w);
+  return wrap;
+}
+
+/* ---- WeekList ---- */
+function ctxWeek() {
+  var n = tasksOn(THIS_WEEK).length;
+  weekDates(THIS_WEEK).forEach(function (d) { n += tasksOn(d).length; });
+  if (nextWeekOpen) n += nextWeekTasks().length;
+  return { name: 'WeekList', filter: 'do_on ∈ ' + THIS_WEEK + '（周型）∪ ' + weekStart(THIS_WEEK) + ' … ' + weekEnd(THIS_WEEK) + '（日期型）', count: n, note: '' };
+}
+/* ONE rule for "this task is already fully shown in another widget": the TodayList widget shows it
+   (do_on == today) or its overdue block does (isOverdue). Today's group and past overdue days both go
+   through this single predicate; such tasks fold into one "（已在上方）" row. */
+function shownAbove(t) { return t.do_on === TODAY || isOverdue(t); }
+/* Completed tasks (not already shown above) fold into a count in the day heading. */
+function dayGroup(d, slim) {
+  var list = tasksOn(d);
+  var above = list.filter(shownAbove);
+  var done = list.filter(function (t) { return !shownAbove(t) && t.status === 'done'; });
+  var title = (d === TODAY ? '今天 ' + md(d) + ' ' + wdName(d) : wdName(d) + ' ' + md(d));
+  var z = mkZone('day', { date: d }, 'daygrp' + (slim ? ' slim' : '') + (d === TODAY ? ' istoday' : ''));
+  if (!list.length) {
+    z.appendChild(h('div', { class: 'gh' }, [h('b', { text: title }), slim || d === TODAY ? h('span', { text: '无安排' }) : null]));
+    return z;
+  }
+  var aOpen = !!foldOpen[d], dOpen = !!doneOpen[d];
+  var refLabel = above.length + ' 项（已在上方）';
+  if (above.length === list.length) {
+    // whole group is a duplicate: the heading itself is the single folded row
+    z.appendChild(h('button', { class: 'foldbtn', type: 'button', text: (aOpen ? '▾ ' : '▸ ') + title + ' · ' + refLabel,
+      onclick: function () { foldOpen[d] = !foldOpen[d]; render(); } }));
+  } else {
+    var kids = [h('b', { text: title })];
+    if (done.length) kids.push(h('button', { class: 'donecnt', type: 'button', text: '· 已完成 ' + done.length + (dOpen ? ' ▾' : ' ▸'),
+      onclick: function () { doneOpen[d] = !doneOpen[d]; render(); } }));
+    z.appendChild(h('div', { class: 'gh' }, kids));
+    if (above.length) z.appendChild(h('button', { class: 'foldbtn', type: 'button', text: (aOpen ? '▾ ' : '▸ ') + refLabel,
+      onclick: function () { foldOpen[d] = !foldOpen[d]; render(); } }));
+  }
+  var shown = list.filter(function (t) { return shownAbove(t) ? aOpen : (t.status === 'done' ? dOpen : true); });
+  shown.forEach(function (t) { z.appendChild(card(t, { overdue: isOverdue(t) && t.do_on !== TODAY })); });
+  if (!shown.length) {
+    // only folded rows visible: still a real day-zone (data-fold) so dropping on it means do_on = d
+    z.classList.add('folded');
+    z.dataset.fold = '1';
+    if (above.some(function (t) { return flash[t.id] > Date.now(); })) z.classList.add('flashing');
+  }
+  return z;
+}
+function runLabel(run) {
+  return run.length === 1 ? wdName(run[0]) : wdName(run[0]) + '–' + wdName(run[run.length - 1]);
+}
+function openedRun(run) {
+  var box = h('div', { class: 'runopen' });
+  box.appendChild(h('button', { class: 'foldbtn', type: 'button', text: '▾ 收起空日 · ' + runLabel(run),
+    onclick: function () { delete openRuns[run[0]]; render(); } }));
+  run.forEach(function (d) { box.appendChild(dayGroup(d)); });
+  return box;
+}
+/* A run of consecutive empty days becomes ONE low row. Dropping on it never guesses a day:
+   hovering expands it in place (see dragover), dropping on it before that expands and cancels. */
+function emptyRun(run) {
+  if (openRuns[run[0]]) return openedRun(run);
+  if (run.length === 1) return dayGroup(run[0], true);
+  var z = h('div', { class: 'zone dayrun' });
+  z.dataset.zone = 'dayrun';
+  z.dataset.dates = run.join(',');
+  z.appendChild(h('button', { class: 'foldbtn', type: 'button', onclick: function () { openRuns[run[0]] = true; render(); } },
+    ['▸ ' + runLabel(run) + ' · 无安排', h('small', { text: md(run[0]) + '–' + md(run[run.length - 1]) + ' · 点开或拖到这里展开' })]));
+  return z;
+}
+function renderWeek(cfg) {
+  var openBtn = h('button', { class: 'hbtn', type: 'button', text: '打开挂历 ↗', onclick: function () { setView('cal'); } });
+  var w = widgetFrame(cfg, '', THIS_WEEK + ' · ' + md(weekStart(THIS_WEEK)) + '–' + md(weekEnd(THIS_WEEK)) + hiddenNote('week'), null, [openBtn]);
+  var body = h('div', { class: 'wb' });
+
+  /* The float drop target writes exactly what the "↓本周/↓下周" button writes: weekDemoteTarget(). */
+  var ft = weekDemoteTarget();
+  var fz = mkZone('float', { week: ft }, 'floatgrp');
+  if (ft === NEXT_WEEK) {
+    var nwFloat = tasksOn(NEXT_WEEK).length;
+    fz.dataset.fold = '1';
+    fz.classList.add('folded');
+    fz.appendChild(h('button', { class: 'foldbtn', type: 'button',
+      text: '下周浮动 · ' + NEXT_WEEK + ' · 拖到这里 = 降精度到 ' + NEXT_WEEK + (nwFloat ? ' · 已有 ' + nwFloat + ' 项（见下方「下周」）' : ''),
+      onclick: function () { nextWeekOpen = true; render(); } }));
+    body.appendChild(fz);
+    var leftover = tasksOn(THIS_WEEK);   // week-typed tasks already in this week: shown, but not a drop target
+    if (leftover.length) {
+      var lg = h('div', { class: 'floatgrp' });
+      lg.appendChild(h('div', { class: 'gh' }, [h('b', { class: 'tag', text: '本周浮动' }), h('span', { text: THIS_WEEK + ' · 认了这周，没定哪天' })]));
+      leftover.forEach(function (t) { lg.appendChild(card(t)); });
+      body.appendChild(lg);
+    }
+  } else {
+    fz.appendChild(h('div', { class: 'gh' }, [h('b', { class: 'tag', text: '本周浮动' }), h('span', { text: THIS_WEEK + ' · 认了这周，没定哪天' })]));
+    fillCards(fz, tasksOn(THIS_WEEK), '空 · 拖到这里 = 降精度到 ' + THIS_WEEK);
+    body.appendChild(fz);
+  }
+
+  var dates = weekDates(THIS_WEEK);
+  var i = 0;
+  while (i < dates.length) {
+    var d = dates[i];
+    if (d === TODAY || tasksOn(d).length) { body.appendChild(dayGroup(d)); i++; continue; }
+    var run = [d];
+    var j = i + 1;
+    while (j < dates.length && dates[j] !== TODAY && !tasksOn(dates[j]).length) { run.push(dates[j]); j++; }
+    i = j;
+    body.appendChild(emptyRun(run));
+  }
+
+  var nw = nextWeekTasks();
+  var anyFlash = nw.some(function (t) { return flash[t.id] > Date.now(); });
+  var open = nextWeekOpen || anyFlash;
+  var sec = h('div', { class: 'nextwk' + (anyFlash ? ' flashing' : '') });
+  sec.appendChild(h('button', { type: 'button', text: (open ? '▾ ' : '▸ ') + '下周 ' + NEXT_WEEK + ' · 已排 ' + nw.length + ' 项' + (anyFlash ? ' · 刚有改动' : ''),
+    onclick: function () { nextWeekOpen = !open; render(); } }));
+  if (open) {
+    var nb = h('div', {});
+    nw.forEach(function (t) { nb.appendChild(card(t, { when: true })); });
+    if (!nw.length) nb.appendChild(h('div', { class: 'empty', text: '下周还没排任何事' }));
+    sec.appendChild(nb);
+  }
+  body.appendChild(sec);
+  w.appendChild(body);
+  return w;
+}
+
+/* ---- Inbox ---- */
+function ctxInbox() {
+  var n = inboxTasks().length;
+  return { name: 'Inbox', filter: 'status == inbox', count: n, note: '' };
+}
+function renderInbox(cfg) {
+  var list = inboxTasks();
+  var w = widgetFrame(cfg, '', '只有标题 · 拖到今天/' + weekDemoteLabel() + ' = 分诊', list.length, null);
+  var body = h('div', { class: 'wb' });
+  fillList(body, 'inbox', cfg, list, '收件箱是空的 · 右下角 + 捕获');
+  w.appendChild(body);
+  return w;
+}
+
+/* ---- Someday (待定): status == todo AND empty do_on. A drop target: dropping = clear do_on. ---- */
+function ctxSomeday() {
+  return { name: 'Someday', filter: 'status == todo 且 do_on 为空 且 parent 为空', count: somedayTasks().length, note: '' };
+}
+function renderSomeday(cfg) {
+  var list = somedayTasks();
+  var w = widgetFrame(cfg, '', '看过了 · 想做但不排期 · 拖进来 = 清空 do_on' + hiddenNote('someday'), list.length, null);
+  var body = h('div', { class: 'wb' });
+  fillList(body, 'someday', cfg, list, '待定是空的 · 卡片「改期 ▾ → later」或拖到这里');
+  w.appendChild(body);
+  return w;
+}
+
+var WIDGETS = {
+  TodayList: { render: renderToday, ctx: ctxToday },
+  WeekList:  { render: renderWeek,  ctx: ctxWeek },
+  Inbox:     { render: renderInbox, ctx: ctxInbox },
+  Someday:   { render: renderSomeday, ctx: ctxSomeday }
+};
+
+function isWide() {
+  return !!(window.matchMedia && window.matchMedia('(min-width: ' + workspace.breakpoint + 'px)').matches);
+}
+function renderWidget(cfg) {
+  var def = WIDGETS[cfg.widget];
+  if (!def) return h('div', { class: 'widget' }, [h('div', { class: 'empty', text: '未知 widget：' + cfg.widget })]);
+  return def.render(cfg);
+}
+function renderWorkbench(root) {
+  var wide = isWide();
+  var cols = workspace.columns;
+  var box = h('div', { class: 'ws' + (wide ? ' ws-wide' : ' ws-stack') });
+  if (wide) {
+    box.style.gridTemplateColumns = cols.map(function (c) {
+      return 'minmax(0,' + (workspace.spans[c.span] || 1) + 'fr)';
+    }).join(' ');
+  }
+  cols.forEach(function (col) {
+    var el = h('div', { class: 'col', 'data-span': col.span });
+    col.widgets.forEach(function (cfg) { el.appendChild(withFilter(cfg, function () { return renderWidget(cfg); })); });
+    box.appendChild(el);
+  });
+  root.appendChild(box);
+}
+
+/* =====================================================================
+   Calendar view
+   ===================================================================== */
+function monthShift(m, n) {
+  var y = +m.slice(0, 4), mo = +m.slice(5) - 1 + n;
+  y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12;
+  return y + '-' + pad(mo + 1);
+}
+function renderCalendar(root) {
+  var first = calMonth + '-01';
+  var nextFirst = monthShift(calMonth, 1) + '-01';
+  var last = addDays(nextFirst, -1);
+  var head = h('div', { class: 'calhead' }, [
+    h('button', { class: 'hbtn', type: 'button', text: '← 返回工作台', onclick: function () { setView('work'); } }),
+    h('button', { class: 'hbtn', type: 'button', text: '‹', onclick: function () { calMonth = monthShift(calMonth, -1); render(); } }),
+    h('h1', { text: calMonth.slice(0, 4) + ' 年 ' + (+calMonth.slice(5)) + ' 月' }),
+    h('button', { class: 'hbtn', type: 'button', text: '›', onclick: function () { calMonth = monthShift(calMonth, 1); render(); } }),
+    h('div', { class: 'legend' }, ['deadline', 'appointment', 'milestone', 'anniversary'].map(function (k) {
+      return h('span', { class: 'ev k-' + k, text: KIND_LABEL[k] });
+    }))
+  ]);
+  root.appendChild(head);
+  var dows = h('div', { class: 'dows' }, ['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map(function (s) { return h('div', { text: s }); }));
+  root.appendChild(dows);
+
+  var start = addDays(first, -dowMon0(first));
+  while (start <= last) {
+    var wk = isoWeekOf(start);
+    var row = h('div', { class: 'wk' });
+    var band = mkZone('band', { week: wk }, 'band', 'h');
+    band.appendChild(h('span', { class: 'bl', text: wk }));
+    tasksOn(wk).forEach(function (t) { band.appendChild(miniCard(t, true)); });
+    row.appendChild(band);
+    var days = h('div', { class: 'days' });
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(start, i);
+      var inMonth = d >= first && d <= last;
+      var cell = mkZone('day', { date: d }, 'cell' + (inMonth ? '' : ' out') + (d === TODAY ? ' istoday' : ''));
+      cell.appendChild(h('div', { class: 'dn', text: (d.slice(8) === '01' || i === 0 && !inMonth ? md(d) : String(+d.slice(8))) }));
+      events.filter(function (e) { return e.date === d && evVisible(e); }).forEach(function (e) {
+        cell.appendChild(h('div', { class: 'ev k-' + e.kind, text: e.title }));
+      });
+      tasksOn(d).forEach(function (t) { cell.appendChild(miniCard(t)); });
+      days.appendChild(cell);
+    }
+    row.appendChild(days);
+    root.appendChild(row);
+    start = addDays(start, 7);
+  }
+}
+
+/* =====================================================================
+   render / view switching
+   ===================================================================== */
+function todayCfg() {
+  var f = null;
+  workspace.columns.forEach(function (c) { c.widgets.forEach(function (w) { if (!f && w.widget === 'TodayList') f = w; }); });
+  return f;
+}
+function openCount(k) {   // chip number: inbox is NOT counted (it has its own widget + count, and 全景 does not show it)
+  return tasks.filter(function (t) { return matchT(t, k) && t.status !== 'done' && t.status !== 'dropped' && t.status !== 'inbox'; }).length;
+}
+function renderThreadBar() {
+  var bar = document.getElementById('tbar');
+  var old = bar.querySelector('.tb-chips');
+  var left = old ? old.scrollLeft : 0;
+  bar.textContent = '';
+  function chip(k) {
+    var th = k === UNCAT ? null : THREADS[k];
+    var hid = !!th && th.state === 'hidden';
+    return h('button', { class: 'tchip' + (threadFilter === k ? ' on' : '') + (hid ? ' hid' : '') + (th ? '' : ' none'), type: 'button',
+      title: (th ? th.title : '未分类 · 没有主题的任务（不含收件箱）') + (hid ? ' · 已隐藏：任务不在任何默认视图里，点击单看它' : ' · 点击筛选，再点取消'),
+      onclick: function () { threadFilter = threadFilter === k ? null : k; render(); } },
+      [dotEl(th ? k : null), h('span', { text: th ? th.short : '未分类' }), h('b', { text: String(openCount(k)) })]);
+  }
+  var keys = Object.keys(THREADS);
+  var order = keys.filter(function (k) { return THREADS[k].state !== 'hidden'; }).concat(keys.filter(function (k) { return THREADS[k].state === 'hidden'; }));
+  var kids = [h('span', { class: 'tb-l', text: '主题' })].concat(order.map(chip));
+  kids.push(chip(UNCAT));   // 未分类 = a normal chip, always last
+  var chips = h('div', { class: 'tb-chips' }, kids);
+  var inner = h('div', { class: 'tb-in' }, [chips, h('button', { class: 'hbtn tmgr', type: 'button', text: '＋ 管理', title: '主题管理：新增 / 改名改色 / 搁置 / 完结 / 隐藏 / 删除', onclick: function () { if (panelOpen) closePanel(); else openPanel(); } })]);
+  var tc = todayCfg();
+  if (view === 'work' && tc) {
+    var on = tc.groupBy === 'thread';
+    inner.appendChild(h('button', { class: 'swt' + (on ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false',
+      title: '切换今日待办的 groupBy（改的是 workspace 配置）',
+      onclick: function () { if (tc.groupBy === 'thread') delete tc.groupBy; else tc.groupBy = 'thread'; render(); } },
+      [h('span', { text: '按主题分组' }), h('span', { class: 'pill', text: on ? '开' : '关' })]));
+  }
+  bar.appendChild(inner);
+  chips.scrollLeft = left;
+}
+function render() {
+  closeMenu();
+  var root = document.getElementById('main');
+  root.textContent = '';
+  root.className = view === 'cal' ? 'cal' : view === 'pano' ? 'pano' : (isWide() ? 'wide' : '');
+  document.getElementById('tab-work').className = 'tab' + (view === 'work' ? ' on' : '');
+  document.getElementById('tab-cal').className = 'tab' + (view === 'cal' ? ' on' : '');
+  document.getElementById('tab-pano').className = 'tab' + (view === 'pano' ? ' on' : '');
+  document.getElementById('todaylbl').textContent = TODAY + ' ' + wdName(TODAY) + ' · ' + THIS_WEEK;
+  renderThreadBar();
+  renderPanel();
+  if (view === 'cal') withFilter(null, function () { renderCalendar(root); });
+  else if (view === 'pano') withFilter(null, function () { renderPano(root); });
+  else renderWorkbench(root);
+  if (view === 'pano' && panoFocus) {
+    panoFocus = false;
+    var ip = document.querySelector('.padd input');
+    if (ip) ip.focus();
+  }
+}
+function setView(v) { view = v; panoAdd = null; clearDrag(); render(); window.scrollTo(0, 0); }
+
+/* =====================================================================
+   v0.9  Task chain (parent) + 全景
+   The chain: Task.parent only. No root, no depth stored. Only constraint: no cycles.
+   Every display rule is local: "this item + its DIRECT sub-items". Nothing here walks a whole chain to summarise it.
+   ===================================================================== */
+function sibSort(a, b) {
+  if (a.rank !== b.rank) return a.rank - b.rank;
+  var da = a.do_on || '~', db = b.do_on || '~';
+  if (da !== db) return da < db ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+function kidsOf(id) { return tasks.filter(function (t) { return t.parent === id && t.status !== 'dropped'; }).sort(sibSort); }
+function kidStat(id) {                    // direct sub-items only: grand-children never count
+  var k = kidsOf(id), d = 0;
+  k.forEach(function (x) { if (x.status === 'done') d++; });
+  return { done: d, total: k.length };
+}
+function openKids(id) { return kidsOf(id).filter(function (t) { return t.status !== 'done'; }); }
+function parentLine(t) {                  // one line of context under the title: the direct parent, never a path
+  var p = t.parent ? getTask(t.parent) : null;
+  return p ? h('span', { class: 'pline', text: '↳ ' + p.title, title: '父项：' + p.title }) : null;
+}
+function progChip(t) {
+  var s = kidStat(t.id);
+  if (!s.total) return null;
+  return h('span', { class: 'chip prog' + (s.done === s.total ? ' all' : ''), text: s.done + '/' + s.total,
+    title: '直接子项：已完成 ' + s.done + ' / 共 ' + s.total + (s.done === s.total ? ' · 子项全完了，父项仍由你决定' : '') });
+}
+
+/* Cycle check. Walk UP from the proposed parent; if we meet the task itself, parent -> ... -> task already exists,
+   so making task the child of that parent would close a loop. Also refuses to extend a loop that is already there. */
+function wouldCycle(id, parentId) {
+  var cur = parentId, seen = {};
+  while (cur) {
+    if (cur === id) return true;
+    if (seen[cur]) return true;
+    seen[cur] = true;
+    var p = getTask(cur);
+    cur = p ? p.parent : null;
+  }
+  return false;
+}
+/* THE write for parent: refuses cycles. */
+function setParent(id, parentId) {
+  var t = getTask(id);
+  parentId = parentId || null;
+  if (!t) return null;
+  if (parentId && !getTask(parentId)) { showToast(['没有改动 · 找不到这个父项'], null); return null; }
+  if (parentId && wouldCycle(id, parentId)) {
+    showToast([parentId === id ? '不能把自己设为父项' : '不能设为父项 · 会成环：「' + getTask(parentId).title + '」已经在「' + t.title + '」的下游链上'], null);
+    return null;
+  }
+  var e = commit([{ id: id, patch: { parent: parentId } }]);
+  if (!e) showToast(['没有改动 · 父项没变'], null);
+  return e;
+}
+/* new sub-item: inherits thread, do_on EMPTY (= not claimed yet, so it does not flood today), status todo.
+   v0.12: parentId empty = a new TOP-LEVEL item in a 全景 zone: thread = zoneKey (UNCAT -> null), rank = end of that zone. Same function, same write. */
+function createChild(parentId, title, zoneKey) {
+  var p = parentId ? getTask(parentId) : null;
+  title = (title || '').trim();
+  if (!title || (parentId && !p)) return null;
+  if (!parentId && (!zoneKey || (zoneKey !== UNCAT && (!THREADS[zoneKey] || THREADS[zoneKey].state === 'hidden')))) return null;
+  var r = 0;
+  if (parentId) tasks.forEach(function (x) { if (x.parent === parentId && x.rank > r) r = x.rank; });
+  else tasks.forEach(function (x) { if (!x.parent && x.status !== 'inbox' && x.status !== 'dropped' && matchT(x, zoneKey) && x.rank > r) r = x.rank; });
+  var t = { id: 'n' + Date.now().toString(36) + Math.floor(Math.random() * 1000), title: title,
+            thread: p ? (p.thread || null) : (zoneKey === UNCAT ? null : zoneKey),
+            status: 'todo', do_on: null, due: null, rank: r + 1, parent: null, links: [], notes: '' };
+  if (parentId && wouldCycle(t.id, parentId)) return null;     // a fresh id cannot be anyone's ancestor, but there is only ONE rule for parent
+  if (parentId) t.parent = parentId;
+  tasks.push(t);
+  return finishWrite([{ id: t.id, before: null, after: clone(t) }]);
+}
+
+/* ---- completing a parent: never automatic; the reverse is guarded ---- */
+function completeClick(id, btn) {
+  var t = getTask(id);
+  if (!t) return;
+  if (t.status !== 'done') {
+    var open = openKids(id);
+    if (open.length) { openChildPrompt(btn, id, open); return; }
+  }
+  move(id, 'done');
+}
+function completeWithKids(id) {            // a batch: goes through commit() -> drawer + undo
+  var t = getTask(id);
+  if (!t) return null;
+  var open = openKids(id);
+  var patches = [{ id: id, patch: { status: 'done' } }].concat(open.map(function (k) { return { id: k.id, patch: { status: 'done' } }; }));
+  return commit(patches, { label: '一起完成「' + t.title + '」+ ' + open.length + ' 条直接子项 → done', undo: null, drawer: true });
+}
+function openChildPrompt(btn, id, open) {
+  if (menuBtn === btn) { closeMenu(); return; }
+  closeMenu();
+  var el = h('div', { class: 'menu', role: 'menu' }, [
+    h('div', { class: 'mt warn', text: '还有 ' + open.length + ' 条子项未完成' }),
+    h('button', { class: 'mi', type: 'button', 'data-act': 'all', onclick: function () { closeMenu(); completeWithKids(id); } },
+      [h('span', { text: '一起完成' }), h('small', { text: '共 ' + (open.length + 1) + ' 条 · 走批量' })]),
+    h('button', { class: 'mi', type: 'button', 'data-act': 'one', onclick: function () { closeMenu(); move(id, 'done'); } },
+      [h('span', { text: '只完成这条' }), h('small', { text: '子项不动' })])
+  ]);
+  showMenu(btn, el);
+}
+
+/* ---- 全景 ----
+   View-only state: which items are expanded (panoOpen) and which one has its "+ 子项" input open (panoAdd). Never stored on a task.
+   Rendering rule: an item renders its direct sub-items only if IT is in panoOpen; those sub-items render collapsed unless
+   they are in panoOpen themselves. One click adds exactly one id to panoOpen, so one click reveals exactly one more layer. */
+var panoOpen = {};
+var panoAdd = null;
+var panoFocus = false;
+
+function panoKeys() {
+  var keys = Object.keys(THREADS).filter(function (k) { return THREADS[k].state !== 'hidden' || showHidden || threadFilter === k; });
+  var act = keys.filter(function (k) { return THREADS[k].state !== 'hidden'; });
+  var hid = keys.filter(function (k) { return THREADS[k].state === 'hidden'; });
+  var all = act.concat(hid, [UNCAT]);                 // 未分类 always last
+  return threadFilter ? all.filter(function (k) { return k === threadFilter; }) : all;
+}
+function panoTop(key) {                               // top-level only (no parent), by rank. Inbox is its own query, not here.
+  return tasks.filter(function (t) { return !t.parent && t.status !== 'inbox' && t.status !== 'dropped' && matchT(t, key); }).sort(sibSort);
+}
+function collapseDeep(id) {                           // collapsing an item also forgets what was expanded below it -> re-opening shows ONE layer again
+  var stack = [id], seen = {};
+  while (stack.length) {
+    var x = stack.pop();
+    if (seen[x]) continue;
+    seen[x] = true;
+    delete panoOpen[x];
+    if (panoAdd === x) panoAdd = null;
+    kidsOf(x).forEach(function (k) { stack.push(k.id); });
+  }
+}
+function panoToggle(id) {
+  if (panoOpen[id]) collapseDeep(id); else panoOpen[id] = true;
+  render();
+}
+function panoAddToggle(id) {
+  if (panoAdd === id) { panoAdd = null; if (!kidsOf(id).length) delete panoOpen[id]; }
+  else { panoAdd = id; panoOpen[id] = true; panoFocus = true; }
+  render();
+}
+function zoneAddId(key) { return '@zone:' + key; }   // panoAdd value for a zone's "+ 新建" input (never a task id)
+function panoAddRow(p, zoneKey) {
+  var aid = p ? p.id : zoneAddId(zoneKey);
+  var inp = h('input', { type: 'text', placeholder: p ? '子项标题，回车创建 · Esc 取消' : '新项标题，回车创建 · Esc 取消', maxlength: '200', 'aria-label': p ? '新建子项' : '新建顶层项' });
+  inp.onkeydown = function (e) {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      var v = inp.value.trim();
+      if (!v) return;
+      panoFocus = true;                               // stay in the input: breaking a task down is usually several in a row
+      createChild(p ? p.id : null, v, zoneKey);
+    } else if (e.key === 'Escape') { e.stopPropagation(); panoAddToggle(aid); }
+  };
+  return h('div', { class: 'padd' }, [inp, h('span', { class: 'hint', text: p ? 'do_on 空 · 继承主题 · 不进今日' : 'do_on 空 · 进待定 · 不进今日' })]);
+}
+function panoNode(t, zoneKey, seen, top) {
+  var wrap = h('div', { class: 'pnode', 'data-id': t.id });
+  if (seen[t.id]) return wrap;                        // corrupted data (a loop) can never recurse forever
+  seen[t.id] = true;
+  var kids = kidsOf(t.id), open = !!panoOpen[t.id], has = hasNotes(t);
+  var row = h('div', { class: 'pi st-' + t.status + (flash[t.id] > Date.now() ? ' flash' : ''), 'data-id': t.id, draggable: top ? 'true' : 'false' });
+  var pdone = t.status === 'done';
+  row.appendChild(h('button', { class: 'chk mv', type: 'button', draggable: 'false', 'aria-label': pdone ? '重开' : '完成', title: pdone ? '已完成 · 点击重开' : '点击完成',
+    onclick: function (e) { e.stopPropagation(); completeClick(t.id, e.currentTarget); } }));   // same entry as the 工作台 card circle
+  row.appendChild(kids.length
+    ? h('button', { class: 'pcaret', type: 'button', draggable: 'false', text: open ? '▾' : '▸', 'aria-expanded': open ? 'true' : 'false',
+        title: open ? '收起（连同下面展开的层）' : '展开直接子项（' + kids.length + ' 条）', onclick: function (e) { e.stopPropagation(); panoToggle(t.id); } })
+    : h('span', { class: 'pcaret none', text: '·' }));
+  row.appendChild(h('span', { class: 'pt' }, [
+    h('span', { class: 'ptt', text: t.title, onclick: function () { if (kids.length) panoToggle(t.id); } }),
+    h('button', { class: 'ni' + (has ? '' : ' ghost'), type: 'button', text: '☰', draggable: 'false', 'aria-label': has ? '备注' : '添加备注',
+      title: has ? '这条任务有备注 · 点开' : '添加备注', onclick: function (e) { e.stopPropagation(); openNote(t.id); } })
+  ]));
+  if ((THREADS[t.thread] ? t.thread : UNCAT) !== zoneKey) row.appendChild(threadLabel(t.thread));   // a sub-item living in another thread says so
+  if (t.status === 'doing') row.appendChild(h('span', { class: 'chip doing', text: '进行中' }));
+  if (t.status === 'blocked') row.appendChild(h('span', { class: 'chip blocked', text: '阻塞' }));
+  if (t.do_on && t.status !== 'done') row.appendChild(h('span', { class: 'chip when', text: fmtDoOn(t.do_on), title: '已认领 do_on ' + t.do_on }));
+  var pc = progChip(t);
+  if (pc) row.appendChild(pc);
+  row.appendChild(h('button', { class: 'ab padd-btn', type: 'button', draggable: 'false', text: '+ 子项', title: '给「' + t.title + '」新建一条子项',
+    onclick: function (e) { e.stopPropagation(); panoAddToggle(t.id); } }));
+  wrap.appendChild(row);
+  if (open) {
+    var kb = h('div', { class: 'pkids' });
+    kids.forEach(function (k) { kb.appendChild(panoNode(k, zoneKey, seen, false)); });
+    if (panoAdd === t.id) kb.appendChild(panoAddRow(t));
+    wrap.appendChild(kb);
+  }
+  return wrap;
+}
+function panoZone(key, seen) {
+  var th = key === UNCAT ? null : THREADS[key];
+  var list = panoTop(key);
+  var openN = list.filter(function (t) { return t.status !== 'done'; }).length;
+  var kidN = tasks.filter(function (t) { return t.parent && t.status !== 'done' && t.status !== 'dropped' && matchT(t, key); }).length;
+  var hid = !!th && th.state === 'hidden';
+  var inboxN = key === UNCAT ? tasks.filter(function (t) { return t.status === 'inbox' && !t.parent; }).length : 0;
+  var z = h('section', { class: 'pzone' + (th ? '' : ' none') + (hid ? ' hid' : ''), 'data-thread': key });
+  z.style.setProperty('--zc', th ? th.color : '#4a5262');
+  z.appendChild(h('div', { class: 'pzh' }, [
+    dotEl(th ? key : null),
+    h('b', { text: th ? th.short : '未分类', title: th ? th.title : '未分类 · 没有主题（不是一个 Thread）' }),
+    h('small', { text: '未完成 ' + openN + (kidN ? ' · 子项 ' + kidN : '') }),
+    !th && inboxN ? h('small', { text: '· 收件箱 ' + inboxN + ' 条还没分拣，不在全景里' }) : null,
+    hid ? h('span', { class: 'badge', text: '已隐藏' }) : null
+  ]));
+  var body = h('div', { class: 'pzb' });
+  list.forEach(function (t) { body.appendChild(panoNode(t, key, seen, true)); });
+  if (!list.length) body.appendChild(h('div', { class: 'empty', text: '空 · 把别处的条目拖到这里 = 改成这个主题' }));
+  if (!hid) {                                          // a hidden thread gets no entry: nothing new belongs in a line you have put away
+    if (panoAdd === zoneAddId(key)) body.appendChild(panoAddRow(null, key));
+    else body.appendChild(h('div', { class: 'padd' }, [h('button', { class: 'ab padd-btn zadd', type: 'button', draggable: 'false', text: '+ 新建',
+      title: '在「' + (th ? th.short : '未分类') + '」下新建一条顶层项（不排期，进待定）', onclick: function (e) { e.stopPropagation(); panoAddToggle(zoneAddId(key)); } })]));
+  }
+  z.appendChild(body);
+  return z;
+}
+function renderPano(root) {
+  root.appendChild(h('div', { class: 'panohead' }, [
+    h('h1', { text: '全景' }),
+    h('span', { class: 'sub', text: '俯瞰和拆解 · 可以：勾完成 · 拖条目到别的主题区（改主题）· 展开看直接子项 · + 子项。改期、删除请回工作台。' })
+  ]));
+  var grid = h('div', { class: 'pgrid' });
+  var seen = {};
+  panoKeys().forEach(function (k) { grid.appendChild(panoZone(k, seen)); });
+  root.appendChild(grid);
+}
+
+/* =====================================================================
+   Drag & drop (HTML5): reorder (rank midpoint) + cross-container (do_on)
+   ===================================================================== */
+var dragId = null;
+var hotZone = null;
+var dropLine = h('div', { class: 'dropline' });
+var runTimer = null;
+
+function cardsIn(z, exceptId) {
+  var out = [];
+  for (var i = 0; i < z.children.length; i++) {
+    var c = z.children[i];
+    if (c.classList.contains('card') && c.dataset.id !== exceptId) out.push(c);
+  }
+  return out;
+}
+function accepts(z) {
+  if (!dragId) return false;
+  if (z.dataset.zone === 'inbox') {
+    var t = getTask(dragId);
+    return !!t && t.status === 'inbox';
+  }
+  return true;
+}
+function insertIndex(z, x, y) {
+  var cards = cardsIn(z, dragId);
+  var horiz = z.dataset.dir === 'h';
+  for (var i = 0; i < cards.length; i++) {
+    var r = cards[i].getBoundingClientRect();
+    if (horiz) {
+      if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) return i;
+    } else if (y < r.top + r.height / 2) return i;
+  }
+  return cards.length;
+}
+function placeLine(z, idx) {
+  var cards = cardsIn(z, dragId);
+  var zr = z.getBoundingClientRect();
+  var horiz = z.dataset.dir === 'h';
+  var s = dropLine.style;
+  if (horiz) {
+    var ref = cards[idx] || cards[cards.length - 1];
+    var x, top, hh;
+    if (!ref) { x = 4; top = 3; hh = Math.max(zr.height - 6, 14); }
+    else {
+      var rr = ref.getBoundingClientRect();
+      x = (cards[idx] ? rr.left - zr.left - 3 : rr.right - zr.left + 1);
+      top = rr.top - zr.top; hh = rr.height;
+    }
+    s.left = x + 'px'; s.top = top + 'px'; s.width = '2px'; s.height = hh + 'px'; s.right = 'auto';
+  } else {
+    var yy;
+    if (cards[idx]) yy = cards[idx].getBoundingClientRect().top - zr.top - 2;
+    else if (cards.length) yy = cards[cards.length - 1].getBoundingClientRect().bottom - zr.top + 1;
+    else yy = zr.height - 4;
+    s.left = '6px'; s.right = '6px'; s.width = 'auto'; s.height = '2px'; s.top = yy + 'px';
+  }
+  if (dropLine.parentNode !== z) z.appendChild(dropLine);
+}
+function clearHot() {
+  if (runTimer) { clearTimeout(runTimer); runTimer = null; }
+  if (hotZone) { hotZone.classList.remove('hot'); hotZone = null; }
+  if (dropLine.parentNode) dropLine.parentNode.removeChild(dropLine);
+}
+function clearDrag() {
+  clearHot();
+  dragId = null;
+  var els = document.querySelectorAll('.card.dragging,.pi.dragging');
+  for (var i = 0; i < els.length; i++) els[i].classList.remove('dragging');
+}
+
+function placeTask(id, z, idx) {
+  var t = getTask(id);
+  if (!t) return null;
+  var cards = cardsIn(z, id);
+  var prev = idx > 0 ? getTask(cards[idx - 1].dataset.id) : null;
+  var next = idx < cards.length ? getTask(cards[idx].dataset.id) : null;
+  var rank;
+  if (prev && next) rank = (prev.rank + next.rank) / 2;
+  else if (prev) rank = prev.rank + 1;
+  else if (next) rank = next.rank - 1;
+  else rank = 1;
+  var doOn = zoneDoOn(z);
+  if (z.dataset.fold) { // folded day row: no cards rendered, so append at the end of that day
+    if (doOn === t.do_on) return null;
+    return commit([{ id: id, patch: placePatch(t, doOn, maxRankOn(doOn, id) + 1) }]);
+  }
+  var inPlace = (!prev || prev.rank < t.rank) && (!next || t.rank < next.rank);
+  var toSomeday = z.dataset.zone === 'someday';
+  if (doOn === t.do_on && inPlace && !(toSomeday && t.status !== 'todo')) return null;
+  var patch = (z.dataset.zone === 'inbox') ? { rank: rank }
+    : toSomeday ? { do_on: null, status: 'todo', rank: rank } : placePatch(t, doOn, rank);
+  return commit([{ id: id, patch: patch }]);
+}
+
+document.addEventListener('dragstart', function (e) {
+  var c = e.target && e.target.closest ? e.target.closest('.card,.pi') : null;
+  if (!c || c.getAttribute('draggable') !== 'true') return;   // 全景: only top-level rows are draggable, expanded sub-items are not
+  dragId = c.dataset.id;
+  try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) { /* synthetic events */ }
+  setTimeout(function () { c.classList.add('dragging'); }, 0);
+});
+document.addEventListener('dragover', function (e) {
+  if (!dragId) return;
+  var pz = e.target && e.target.closest ? e.target.closest('.pzone') : null;   // 全景 thread zone: highlight only, nothing positional
+  if (pz) {
+    e.preventDefault();
+    try { e.dataTransfer.dropEffect = 'move'; } catch (err) { /* ignore */ }
+    if (hotZone !== pz) { clearHot(); hotZone = pz; pz.classList.add('hot'); }
+    return;
+  }
+  var z = e.target && e.target.closest ? e.target.closest('.zone') : null;
+  if (!z || !accepts(z)) { clearHot(); return; }
+  e.preventDefault();
+  try { e.dataTransfer.dropEffect = 'move'; } catch (err) { /* ignore */ }
+  if (hotZone !== z) { clearHot(); hotZone = z; z.classList.add('hot'); }
+  if (z.dataset.zone === 'dayrun') {
+    // hover over the collapsed empty-day row -> expand it in place so the user can pick a day.
+    // (in-place DOM swap, not render(): the drag source must stay attached or dragend is lost)
+    if (!runTimer) {
+      runTimer = setTimeout(function () {
+        runTimer = null;
+        if (!dragId || hotZone !== z || !z.parentNode) return;
+        var run = z.dataset.dates.split(',');
+        openRuns[run[0]] = true;
+        z.parentNode.replaceChild(openedRun(run), z);
+        hotZone = null;
+      }, 280);
+    }
+  } else if (!z.dataset.fold) {
+    placeLine(z, insertIndex(z, e.clientX, e.clientY));
+  }
+});
+document.addEventListener('drop', function (e) {
+  if (!dragId) return;
+  var pz = e.target && e.target.closest ? e.target.closest('.pzone') : null;
+  if (pz) {                 // 全景 drop = change thread, nothing else (no x/y, no rank)
+    e.preventDefault();
+    var pid = dragId, pkey = pz.dataset.thread;
+    clearDrag();
+    setThread(pid, pkey);
+    return;
+  }
+  var z = e.target && e.target.closest ? e.target.closest('.zone') : null;
+  if (!z || !accepts(z)) { clearDrag(); return; }
+  e.preventDefault();
+  if (z.dataset.zone === 'dayrun') { // dropped before it expanded: don't guess a day. Expand + cancel.
+    var run = z.dataset.dates.split(',');
+    clearDrag();
+    openRuns[run[0]] = true;
+    render();
+    showToast(['已展开 ' + runLabel(run) + ' · 没有改动，请再拖一次到具体哪天'], null);
+    return;
+  }
+  var idx = insertIndex(z, e.clientX, e.clientY);
+  var id = dragId;
+  var hadRuns = Object.keys(openRuns).length > 0;
+  clearDrag();
+  openRuns = {}; // a landed drop re-collapses the empty days (the day it landed on is no longer empty)
+  if (!placeTask(id, z, idx) && hadRuns) render();
+});
+document.addEventListener('dragend', function () { clearDrag(); });
+
+/* =====================================================================
+   Capture / widget command box
+   ===================================================================== */
+var capCfg = null;
+function norm(s) { return s.replace(/[\s，,。.！!？?、：:;；"'“”‘’（）()]/g, ''); }
+function has(n, w) { return n.indexOf(w) >= 0; }
+
+function seqPatches(list, doOn, setStatus) {
+  var base = maxRankOn(doOn, null);
+  return list.map(function (t, i) {
+    var p = { do_on: doOn, rank: base + i + 1 };
+    if (t.status === 'inbox') p.status = 'todo';
+    return { id: t.id, patch: p };
+  });
+}
+var COMMANDS = {
+  pushWeek: {
+    get label() { return weekDemoteTarget() === NEXT_WEEK ? '把今天剩下的全推到下周' : '把今天剩下的全推到本周'; },
+    test: function (n) { return has(n, '今天') && (has(n, '本周') || has(n, '下周')) && (has(n, '推') || has(n, '挪') || has(n, '放')); },
+    build: function () {
+      return seqPatches(tasksOn(TODAY).filter(function (t) { return t.status === 'todo' || t.status === 'doing'; }), weekDemoteTarget());
+    }
+  },
+  reimburseSat: {
+    label: '把整理报销材料挪到周六',
+    test: function (n) { return has(n, '报销') && (has(n, '周六') || has(n, '星期六')); },
+    build: function () {
+      var t = tasks.filter(function (x) { return x.title === '整理报销材料'; })[0];
+      if (!t) return [];
+      var d = nextWeekday(TODAY, 5);
+      return [{ id: t.id, patch: { do_on: d, rank: maxRankOn(d, t.id) + 1 } }];
+    }
+  },
+  claimOverdue: {
+    label: '把逾期的都认领到今天',
+    test: function (n) { return has(n, '逾期') && has(n, '今天'); },
+    build: function () { return seqPatches(overdueTasks(), TODAY); }
+  },
+  weekToMonday: {
+    label: '把下周的周型任务都定到下周一',
+    test: function (n) { return (has(n, '周型') || has(n, '下周')) && has(n, '周一'); },
+    build: function () {
+      var d = weekStart(NEXT_WEEK);
+      return seqPatches(tasksOn(NEXT_WEEK), d);
+    }
+  },
+  somedayToWeek: {
+    get label() { return '把待定全部放进' + weekDemoteLabel() + '浮动'; },
+    test: function (n) { return has(n, '待定') && (has(n, '本周') || has(n, '下周')); },
+    build: function () { return seqPatches(somedayTasks(), weekDemoteTarget()); }
+  },
+  inboxToWeek: {
+    get label() { return '把收件箱全部放进' + weekDemoteLabel() + '浮动'; },
+    test: function (n) { return has(n, '收件箱') && (has(n, '本周') || has(n, '下周')); },
+    build: function () { return seqPatches(inboxTasks(), weekDemoteTarget()); }
+  }
+};
+var WIDGET_CMDS = {
+  TodayList: ['pushWeek', 'reimburseSat', 'claimOverdue', 'inboxToWeek'],
+  WeekList:  ['reimburseSat', 'weekToMonday', 'pushWeek', 'claimOverdue'],
+  Inbox:     ['inboxToWeek', 'pushWeek', 'reimburseSat', 'weekToMonday'],
+  Someday:   ['somedayToWeek', 'inboxToWeek', 'reimburseSat']
+};
+
+function openCapture(cfg) {
+  capCfg = cfg || null;
+  var cap = document.getElementById('cap');
+  var ctxBox = document.getElementById('capctx');
+  var cmds = document.getElementById('capcmds');
+  var input = document.getElementById('capin');
+  var msg = document.getElementById('capmsg');
+  msg.hidden = true; msg.textContent = '';
+  input.value = '';
+  cmds.textContent = '';
+  if (capCfg) {
+    var def = WIDGETS[capCfg.widget];
+    var c = withFilter(capCfg, function () { return def.ctx(capCfg); });
+    ctxBox.textContent = '';
+    ctxBox.appendChild(h('div', { text: '将随指令发送的上下文' }));
+    ctxBox.appendChild(h('div', {}, ['widget：', h('b', { text: c.name }), '（' + capCfg.title + '）']));
+    var extra = (capCfg.filter ? ' · cfg.filter ' + JSON.stringify(capCfg.filter) : '') + (capCfg.groupBy ? ' · groupBy ' + capCfg.groupBy : '') +
+      (threadFilter ? ' · 顶部主题筛选 ' + threadFilter : '');
+    ctxBox.appendChild(h('div', { text: 'filter：' + c.filter + extra }));
+    ctxBox.appendChild(h('div', {}, ['当前可见条目：', h('b', { text: c.count + ' 条' }), c.note ? '（' + c.note + '）' : '']));
+    ctxBox.hidden = false;
+    input.placeholder = '对「' + capCfg.title + '」说点什么… 回车发送';
+    cmds.appendChild(h('div', { class: 'lbl', text: '内置 fixture 指令（点击执行）' }));
+    (WIDGET_CMDS[capCfg.widget] || []).forEach(function (key) {
+      cmds.appendChild(h('button', { type: 'button', text: COMMANDS[key].label, onclick: function () { runCommand(COMMANDS[key]); } }));
+    });
+    document.getElementById('caphint').textContent = '回车发送 · 原型只认上面几条（自由输入会尝试匹配）· Esc 关闭';
+  } else {
+    ctxBox.hidden = true;
+    input.placeholder = '想到什么先记下… 回车 = 加入收件箱';
+    document.getElementById('caphint').textContent = '回车 → 新增一条 inbox 任务（只有标题）· Esc 关闭';
+  }
+  cap.hidden = false;
+  input.focus();
+}
+function closeCapture() { document.getElementById('cap').hidden = true; capCfg = null; }
+function runCommand(cmd) {
+  var cfg = capCfg;
+  var patches = withFilter(cfg, cmd.build);   // a widget command acts on what that widget shows
+  closeCapture();
+  var entry = patches.length ? commit(patches) : null;
+  if (!entry) showToast(['没有可改动的条目 · ' + cmd.label], null);
+  return entry;
+}
+function submitCapture() {
+  var input = document.getElementById('capin');
+  var text = input.value.trim();
+  if (!text) return;
+  if (!capCfg) { closeCapture(); createTask(text); return; }
+  var n = norm(text);
+  var keys = Object.keys(COMMANDS);
+  for (var i = 0; i < keys.length; i++) {
+    var cmd = COMMANDS[keys[i]];
+    if (n === norm(cmd.label) || cmd.test(n)) { runCommand(cmd); return; }
+  }
+  var msg = document.getElementById('capmsg');
+  msg.textContent = '原型未内置这条指令：「' + text + '」。真实版本会把它连同上面的上下文发给 agent。';
+  msg.hidden = false;
+}
+
+document.getElementById('fab').onclick = function () { openCapture(null); };
+document.getElementById('kbd').onclick = function () { openCapture(null); };
+document.getElementById('tab-work').onclick = function () { setView('work'); };
+document.getElementById('tab-cal').onclick = function () { setView('cal'); };
+document.getElementById('tab-pano').onclick = function () { setView('pano'); };
+document.getElementById('cap').addEventListener('mousedown', function (e) { if (e.target === this) closeCapture(); });
+document.getElementById('capin').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submitCapture(); }
+});
+document.addEventListener('keydown', function (e) {
+  if (nmOpen()) { if (e.key === 'Escape') { e.preventDefault(); nmClose(); } return; }   // the note modal owns the keyboard while open
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openCapture(null); }
+  else if (e.key === 'Escape') { closeCapture(); hideDrawer(); closeMenu(); if (panelOpen) closePanel(); }
+});
+
+/* =====================================================================
+   Thread lifecycle (v0.7). Thread.state is only active | hidden. Three batch actions + one switch:
+     隐藏/取消隐藏  setThreadHidden  flips state only            (no task is written)
+     搁置           shelveThread     open tasks -> later (do_on null, status todo)  + state hidden   (one undoable batch)
+     完结           finishThread     open tasks -> done                              state untouched  (one undoable batch)
+     删除           deleteThread     optional transfer of open tasks, the rest -> thread null; thread entity removed
+   Done tasks are never touched by 搁置; nothing here ever writes status dropped; no action can silently drop tasks.
+   ===================================================================== */
+function openTasksOf(id) {
+  return tasks.filter(function (t) { return t.thread === id && t.status !== 'done' && t.status !== 'dropped'; });
+}
+function threadImpact(id) {
+  var o = 0, d = 0, x = 0;
+  tasks.forEach(function (t) {
+    if (t.thread !== id) return;
+    if (t.status === 'done') d++; else if (t.status === 'dropped') x++; else o++;
+  });
+  return { open: o, done: d, dropped: x, events: events.filter(function (e) { return e.thread === id; }).length };
+}
+function addThread(name, domain, color) {
+  var id = 'th' + Date.now().toString(36) + Math.floor(Math.random() * 100);
+  THREADS[id] = { title: name, short: name, domain: domain || 'work', color: color || PALETTE[0], state: 'active' };
+  threadNames[id] = name;
+  render();
+  return id;
+}
+function renameThread(id, name) {
+  var th = THREADS[id];
+  name = (name || '').trim();
+  if (!th || !name || name === th.short) { render(); return; }
+  th.title = th.short = name; threadNames[id] = name;
+  render();
+}
+function recolorThread(id, color) { if (THREADS[id]) { THREADS[id].color = color; render(); } }
+function setThreadHidden(id, hide) {
+  var th = THREADS[id];
+  var want = hide ? 'hidden' : 'active';
+  if (!th || th.state === want) return null;
+  var prev = th.state;
+  th.state = want;
+  if (hide && threadFilter === id) threadFilter = null;
+  return commit([], { label: (hide ? '隐藏' : '取消隐藏') + '「' + th.short + '」· 任务数据没动', undo: function () { th.state = prev; } });
+}
+function shelveThread(id) {
+  var th = THREADS[id];
+  if (!th) return null;
+  var list = openTasksOf(id), base = maxRankOn(null, null);
+  var patches = list.map(function (t, i) { return { id: t.id, patch: { do_on: null, status: 'todo', rank: base + i + 1 } }; });
+  var prev = th.state;
+  th.state = 'hidden';
+  if (threadFilter === id) threadFilter = null;
+  return commit(patches, { label: '搁置「' + th.short + '」· ' + list.length + ' 条未完成 → later（do_on 清空、status→todo）· 已完成不动 · 主题已隐藏',
+    undo: function () { th.state = prev; } });
+}
+function finishThread(id) {
+  var th = THREADS[id];
+  if (!th) return null;
+  var list = openTasksOf(id);
+  if (!list.length) { showToast(['「' + th.short + '」没有未完成的任务'], null); return null; }
+  return commit(list.map(function (t) { return { id: t.id, patch: { status: 'done' } }; }),
+    { label: '完结「' + th.short + '」· ' + list.length + ' 条未完成 → done · 主题仍在、不隐藏', undo: null });
+}
+function deleteThread(id, moveTo) {
+  var th = THREADS[id];
+  if (!th) return null;
+  if (!moveTo || moveTo === id || !THREADS[moveTo]) moveTo = null;
+  var patches = [];
+  tasks.forEach(function (t) {
+    if (t.thread !== id) return;
+    var open = t.status !== 'done' && t.status !== 'dropped';
+    patches.push({ id: t.id, patch: { thread: open && moveTo ? moveTo : null } });   // never a status key
+  });
+  var saved = clone(th), order = Object.keys(THREADS);
+  var evIds = events.filter(function (e) { return e.thread === id; }).map(function (e) { return e.id; });
+  events.forEach(function (e) { if (e.thread === id) e.thread = null; });
+  delete THREADS[id];
+  if (threadFilter === id) threadFilter = null;
+  return commit(patches, {
+    label: '删除主题「' + saved.short + '」' + (moveTo ? ' · 未完成 → 「' + THREADS[moveTo].short + '」' : '') + ' · 其余一律变未分类（status 不变）',
+    undo: function () {
+      var cur = {};
+      Object.keys(THREADS).forEach(function (k) { cur[k] = THREADS[k]; delete THREADS[k]; });
+      order.forEach(function (k) { THREADS[k] = k === id ? saved : cur[k]; });
+      Object.keys(cur).forEach(function (k) { if (!THREADS[k]) THREADS[k] = cur[k]; });
+      events.forEach(function (e) { if (evIds.indexOf(e.id) >= 0) e.thread = id; });
+    }
+  });
+}
+
+/* ---- manager panel (drawer, width min(400px,94vw)) ---- */
+var panelOpen = false, panelDel = null, delMoveTo = '', colorFor = null;
+var newDraft = { name: '', domain: 'work', color: PALETTE[6] };
+function openPanel() { panelOpen = true; panelDel = null; closeMenu(); hideDrawer(); renderPanel(); }
+function closePanel() { panelOpen = false; panelDel = null; colorFor = null; renderPanel(); }
+function swatches(cur, onPick) {
+  return h('div', { class: 'swrow' }, PALETTE.map(function (c) {
+    return h('button', { class: 'sw' + (c === cur ? ' on' : ''), type: 'button', style: 'background:' + c, title: c, 'aria-label': '颜色 ' + c, onclick: function () { onPick(c); } });
+  }));
+}
+function threadRow(k) {
+  var th = THREADS[k], n = threadImpact(k), hid = th.state === 'hidden';
+  var nm = h('input', { class: 'nm', type: 'text', value: th.short, maxlength: '24', 'aria-label': '主题名称' });
+  nm.onchange = function () { renameThread(k, nm.value); };
+  nm.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } };
+  var r1 = h('div', { class: 'r1' }, [
+    h('button', { class: 'cdot', type: 'button', style: 'background:' + th.color, title: '改色', 'aria-label': '改色', onclick: function () { colorFor = colorFor === k ? null : k; renderPanel(); } }),
+    nm,
+    hid ? h('span', { class: 'badge', text: '已隐藏' }) : null
+  ]);
+  var r2 = h('div', { class: 'r2' }, [
+    h('span', { class: 'st', text: DOMAIN_LABEL[th.domain] + ' · 未完成 ' + n.open + ' · 已完成 ' + n.done + (n.dropped ? ' · 已丢弃 ' + n.dropped : '') }),
+    h('button', { class: 'hbtn', type: 'button', text: '搁置', 'data-act': 'shelve', title: '未完成的全部 later（清空 do_on）+ 隐藏主题；已完成不动', onclick: function () { shelveThread(k); } }),
+    h('button', { class: 'hbtn', type: 'button', text: '完结', 'data-act': 'finish', title: '未完成的全部标 done；主题不隐藏', onclick: function () { finishThread(k); } }),
+    h('button', { class: 'hbtn', type: 'button', text: hid ? '取消隐藏' : '隐藏', 'data-act': 'hide', title: '只改显示，不动任何任务', onclick: function () { setThreadHidden(k, !hid); } }),
+    h('button', { class: 'hbtn danger', type: 'button', text: '删除…', 'data-act': 'delete', title: '先看影响面再确认', onclick: function () { panelDel = k; delMoveTo = ''; renderPanel(); } })
+  ]);
+  var row = h('div', { class: 'trow' + (hid ? ' hid' : ''), 'data-thread': k }, [r1, r2]);
+  if (colorFor === k) row.appendChild(swatches(th.color, function (c) { colorFor = null; recolorThread(k, c); }));
+  return row;
+}
+function newForm() {
+  var nin = h('input', { type: 'text', id: 'newname', placeholder: '新主题名称', maxlength: '24', value: newDraft.name, 'aria-label': '新主题名称' });
+  nin.oninput = function () { newDraft.name = nin.value; };
+  var sel = h('select', { 'aria-label': 'domain' }, Object.keys(DOMAIN_LABEL).map(function (d) { return h('option', { value: d, text: DOMAIN_LABEL[d] }); }));
+  sel.value = newDraft.domain;
+  sel.onchange = function () { newDraft.domain = sel.value; };
+  function add() {
+    var name = newDraft.name.trim();
+    if (!name) { showToast(['先写个主题名称'], null); return; }
+    var id = addThread(name, newDraft.domain, newDraft.color);
+    newDraft.name = '';
+    renderPanel();
+    showToast(['已新增主题「' + name + '」· 卡片上的主题标签可以转过来'], null);
+    return id;
+  }
+  nin.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } };
+  return h('div', { class: 'newf' }, [
+    h('div', { class: 'psec', text: '新增主题' }),
+    h('div', { class: 'row' }, [nin, sel]),
+    swatches(newDraft.color, function (c) { newDraft.color = c; renderPanel(); }),
+    h('div', { class: 'row' }, [h('button', { class: 'hbtn primary', type: 'button', id: 'newadd', text: '添加', onclick: add })])
+  ]);
+}
+function deleteConfirm(id) {
+  var th = THREADS[id], n = threadImpact(id);
+  var parts = [n.open + ' 条未完成', n.done + ' 条已完成'];
+  if (n.dropped) parts.push(n.dropped + ' 条已丢弃');
+  var others = Object.keys(THREADS).filter(function (k) { return k !== id && THREADS[k].state === 'active'; });
+  var mv = delMoveTo && THREADS[delMoveTo] && delMoveTo !== id ? delMoveTo : '';
+  var box = h('div', { class: 'dconf' });
+  box.appendChild(h('div', { class: 'dc-t' }, [dotEl(id), '删除主题「' + th.short + '」']));
+  box.appendChild(h('div', { class: 'dc-imp', id: 'delimpact' }, ['影响面：它下面有 ', h('b', { text: parts.join('、') }), n.events ? '；另有 ' + n.events + ' 个日历事件' : '', '。']));
+  if (n.open > 0) {
+    var sel = h('select', { id: 'delmove', 'aria-label': '转移到' }, [h('option', { value: '', text: '不转移（变未分类）' })].concat(others.map(function (k) { return h('option', { value: k, text: THREADS[k].short }); })));
+    sel.value = mv;
+    sel.onchange = function () { delMoveTo = sel.value; renderPanel(); };
+    box.appendChild(h('div', { class: 'dc-row' }, [h('span', { text: '先把未完成的转移到：' }), sel]));
+  }
+  var rest = n.open + n.done + n.dropped - (mv ? n.open : 0);
+  box.appendChild(h('div', { class: 'dc-res', id: 'delresult' }, ['结果：', mv ? h('b', { text: n.open + ' 条未完成 → 「' + THREADS[mv].short + '」；' }) : '', h('b', { text: rest + ' 条变为「未分类」' }), '。所有任务的 status 保持不变，没有「连带丢弃」。']));
+  box.appendChild(h('div', { class: 'dc-btns' }, [
+    h('button', { class: 'hbtn dangerp', type: 'button', id: 'delok', text: '确认删除', onclick: function () { panelOpen = false; panelDel = null; deleteThread(id, mv); } }),
+    h('button', { class: 'hbtn', type: 'button', text: '取消', onclick: function () { panelDel = null; renderPanel(); } })
+  ]));
+  return box;
+}
+function renderPanel() {
+  var p = document.getElementById('tpanel');
+  var oldList = p.querySelector('.dlist');
+  var sc = oldList ? oldList.scrollTop : 0;
+  p.textContent = '';
+  p.classList.toggle('open', panelOpen);
+  if (!panelOpen) return;
+  p.appendChild(h('h3', {}, [h('span', { text: '主题管理' }), h('button', { class: 'hbtn', type: 'button', text: '关闭', onclick: closePanel })]));
+  var body = h('div', { class: 'dlist' });
+  if (panelDel && THREADS[panelDel]) body.appendChild(deleteConfirm(panelDel));
+  else {
+    panelDel = null;
+    body.appendChild(h('div', { class: 'pnote' }, [
+      h('div', {}, [h('b', { text: '状态只有 显示 / 隐藏。' }), '隐藏的主题，其任务和事件从所有默认视图消失（含待定、挂历），数据不动。']),
+      h('div', {}, [h('b', { text: '搁置' }), ' = 未完成全部 later + 隐藏；', h('b', { text: '完结' }), ' = 未完成全部 done（不隐藏）；', h('b', { text: '删除' }), ' = 任务变未分类。都不会丢弃任务。']),
+      h('div', { text: '「未分类」不是主题，是 thread 为空的查询：不能改名 / 改色 / 删除（现有 ' + openCount(UNCAT) + ' 条未完成）。' })
+    ]));
+    body.appendChild(h('div', { class: 'psec', text: '显示已隐藏' }));
+    body.appendChild(h('div', { class: 'newf' }, [h('button', { class: 'hbtn' + (showHidden ? ' on' : ''), type: 'button', id: 'showhid', text: '显示已隐藏内容：' + (showHidden ? '开' : '关'),
+      title: '打开后，已隐藏主题的任务/事件重新出现在所有视图里', onclick: function () { showHidden = !showHidden; render(); } })]));
+    var keys = Object.keys(THREADS);
+    var act = keys.filter(function (k) { return THREADS[k].state !== 'hidden'; }), hid = keys.filter(function (k) { return THREADS[k].state === 'hidden'; });
+    body.appendChild(h('div', { class: 'psec', text: '主题（' + act.length + '）' }));
+    act.forEach(function (k) { body.appendChild(threadRow(k)); });
+    if (hid.length) {
+      body.appendChild(h('div', { class: 'psec', text: '已隐藏（' + hid.length + '）' }));
+      hid.forEach(function (k) { body.appendChild(threadRow(k)); });
+    }
+    body.appendChild(newForm());
+  }
+  p.appendChild(body);
+  body.scrollTop = sc;
+}
+
+/* test / debugging hooks */
+window.__proto = {
+  tasks: tasks, events: events, history: history, workspace: workspace, WIDGETS: WIDGETS, COMMANDS: COMMANDS,
+  commit: commit, createTask: createTask, undoEntry: undoEntry, quickMove: quickMove, runCommand: runCommand,
+  somedayTasks: somedayTasks, mdToDom: mdToDom, domToMd: domToMd, canonMd: canonMd, openNote: openNote, nmSave: nmSave, nmClose: nmClose, move: move, setThreadFilter: function (k) { threadFilter = k; render(); },
+  setView: setView, render: render, THREADS: THREADS, UNCAT: UNCAT, setThread: setThread, descendantsOf: descendantsOf, addThread: addThread, setThreadHidden: setThreadHidden,
+  shelveThread: shelveThread, finishThread: finishThread, deleteThread: deleteThread, threadImpact: threadImpact, openPanel: openPanel, closePanel: closePanel,
+  setShowHidden: function (v) { showHidden = v; render(); }, isoWeekOf: isoWeekOf, parseDoOn: parseDoOn, placeTask: placeTask,
+  setParent: setParent, createChild: createChild, wouldCycle: wouldCycle, kidStat: kidStat, kidsOf: kidsOf, completeClick: completeClick, panoOpen: panoOpen
+};
+
+if (window.matchMedia) {
+  var mq = window.matchMedia('(min-width: ' + workspace.breakpoint + 'px)');
+  var onMq = function () { if (view === 'work') render(); };
+  if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
+}
+
+initNoteModal();
+render();
+})();
+</script>
+</body>
+</html>

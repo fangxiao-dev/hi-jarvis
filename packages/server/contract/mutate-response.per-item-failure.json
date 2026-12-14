@@ -1,0 +1,31 @@
+{
+  "mutationId": "m-partial-01",
+  "results": [
+    { "id": "t1", "ok": true, "newRev": "66ff77889900aabbccddeeff00112233445566778899aa11bb22cc33dd44ee55" },
+    {
+      "id": "t2",
+      "ok": false,
+      "reason": "write_failed",
+      "detail": "rename 失败：EBUSY EBUSY: resource busy or locked, rename 'tasks/t2--checkup.md.1a2b3c4d.tmp' -> 'tasks/t2--checkup.md'；新内容保留在 t2--checkup.md.1a2b3c4d.tmp"
+    },
+    {
+      "id": "t3",
+      "ok": false,
+      "reason": "stale",
+      "currentRev": "77889900aabbccddeeff00112233445566778899aa11bb22cc33dd44ee55ff66",
+      "current": {
+        "id": "t3",
+        "title": "bumped",
+        "status": "todo",
+        "do_on": null,
+        "due": null,
+        "rank": 1024,
+        "thread": null,
+        "parent": "t2",
+        "links": [],
+        "notes": ""
+      }
+    },
+    { "id": "n1", "ok": false, "reason": "exists" }
+  ]
+}

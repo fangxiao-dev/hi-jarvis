@@ -1,0 +1,36 @@
+{
+  "breakpoint": 1180,
+  "spans": {
+    "main": 58,
+    "side": 42
+  },
+  "columns": [
+    {
+      "span": "main",
+      "widgets": [
+        {
+          "widget": "TodayList",
+          "title": "今日待办",
+          "groupBy": "thread"
+        }
+      ]
+    },
+    {
+      "span": "side",
+      "widgets": [
+        {
+          "widget": "WeekList",
+          "title": "本周待办"
+        },
+        {
+          "widget": "Inbox",
+          "title": "收件箱"
+        },
+        {
+          "widget": "Someday",
+          "title": "待定"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "mutationId": "m-undo-01",
+  "items": [
+    {
+      "op": "restore",
+      "id": "t4",
+      "rev": "44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22cc33",
+      "trashed": { "from": "tasks/t4--import-flow-check.md", "trash": "_trash/t4--import-flow-check.md", "status": "doing" }
+    },
+    {
+      "op": "discard",
+      "id": "n1",
+      "rev": "11aa22bb33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899"
+    }
+  ]
+}

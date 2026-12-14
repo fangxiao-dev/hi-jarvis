@@ -1,0 +1,12 @@
+{
+  "ok": false,
+  "reason": "stale",
+  "currentRev": "bb22cc33dd44ee55ff66778899001122334455667788aabbccddeeff00112233",
+  "current": {
+    "breakpoint": 555,
+    "spans": { "main": 2, "side": 1 },
+    "columns": [
+      { "span": "main", "widgets": [{ "widget": "today", "title": "今日", "groupBy": "thread" }] }
+    ]
+  }
+}

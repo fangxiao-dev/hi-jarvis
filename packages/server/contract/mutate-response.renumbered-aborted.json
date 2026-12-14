@@ -1,0 +1,19 @@
+{
+  "mutationId": "m-insert-31",
+  "results": [
+    { "id": "ins", "ok": true, "newRev": "11aa22bb33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899" }
+  ],
+  "renumbered": [
+    {
+      "doOn": "2026-12-16",
+      "complete": false,
+      "results": [
+        { "id": "g5", "ok": true, "newRev": "22bb33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11" },
+        { "id": "g4", "ok": true, "newRev": "33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22" },
+        { "id": "ins", "ok": true, "newRev": "44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22cc33" },
+        { "id": "g3", "ok": false, "reason": "write_failed", "detail": "rename 失败：ENOSPC …；新内容保留在 g3--x.md.68cfb90a.tmp" }
+      ],
+      "notAttempted": ["g2", "g1"]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "mutationId": "m-drop-01",
+  "results": [
+    {
+      "id": "t4",
+      "ok": true,
+      "newRev": "44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22cc33",
+      "trashed": { "from": "tasks/t4--import-flow-check.md", "trash": "_trash/t4--import-flow-check.md", "status": "doing" }
+    }
+  ]
+}

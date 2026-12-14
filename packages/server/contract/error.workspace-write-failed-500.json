@@ -1,0 +1,4 @@
+{
+  "error": "write_failed",
+  "message": "rename 失败：EBUSY EBUSY: resource busy or locked, rename 'workspace.json.1a2b3c4d.tmp' -> 'workspace.json'；新内容保留在 workspace.json.1a2b3c4d.tmp"
+}

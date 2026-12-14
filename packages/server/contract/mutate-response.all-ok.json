@@ -1,0 +1,9 @@
+{
+  "mutationId": "m-create-drop-01",
+  "results": [
+    { "id": "n1", "ok": true, "newRev": "11aa22bb33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899" },
+    { "id": "e2", "ok": true, "newRev": "22bb33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11" },
+    { "id": "life", "ok": true, "newRev": "33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22" },
+    { "id": "t2", "ok": true, "newRev": "44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22cc33" }
+  ]
+}

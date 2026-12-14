@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "id": "custom.itinerary-today",
+  "name": "日程 · 今天",
+  "icon": "📅",
+  "defaultSize": { "width": 340, "height": 460 },
+  "minSize": { "width": 260, "height": 200 },
+  "capsule": { "title": "今天", "summary": "${$calendar.today}" },
+  "settings": [
+    {
+      "key": "serverUrl",
+      "type": "text",
+      "label": "itinerary 服务地址",
+      "default": "http://127.0.0.1:4700"
+    },
+    {
+      "key": "showOverdue",
+      "type": "toggle",
+      "label": "显示逾期分区",
+      "default": true
+    }
+  ],
+  "state": { "lastOk": "", "lastReason": "" },
+  "collections": { "tasks": { "maxItems": 200 } },
+  "sources": [
+    { "id": "today", "type": "calendar", "intervalMs": 60000 },
+    {
+      "id": "snapshot",
+      "type": "httpJson",
+      "url": "${$settings.serverUrl}/api/snapshot",
+      "intervalMs": 30000,
+      "targetCollection": "tasks",
+      "itemsPath": "$.tasks",
+      "fieldMap": {
+        "id": "id",
+        "title": "title",
+        "status": "status",
+        "do_on": "do_on",
+        "rev": "rev"
+      }
+    }
+  ],
+  "root": "board",
+  "elements": {
+    "board": {
+      "type": "Stack",
+      "padding": "12,10,12,12",
+      "spacing": 8,
+      "children": ["head_row", "overdue_card", "today_card", "warn_text", "foot_row"]
+    },
+    "head_row": {
+      "type": "Grid",
+      "columns": "*,Auto",
+      "spacing": 6,
+      "children": ["head_title", "head_date"]
+    },
+    "head_title": { "type": "Text", "column": 0, "text": "今天", "style": "subtitle" },
+    "head_date": {
+      "type": "Text",
+      "column": 1,
+      "text": "${$calendar.today}",
+      "style": "caption",
+      "color": "secondary"
+    },
+    "overdue_card": {
+      "type": "Card",
+      "tone": "subtle",
+      "when": "${$settings.showOverdue != false}",
+      "children": ["overdue_title", "overdue_list"]
+    },
+    "overdue_title": {
+      "type": "Text",
+      "text": "逾期 · 不会自动顺延",
+      "style": "caption",
+      "color": "warning"
+    },
+    "overdue_list": {
+      "type": "List",
+      "items": "tasks",
+      "filter": "${$item.do_on != null && $item.do_on != '' && $item.do_on < $calendar.today && $item.status != 'done' && $item.status != 'dropped'}",
+      "itemTemplate": "task_row"
+    },
+    "today_card": {
+      "type": "Card",
+      "tone": "subtle",
+      "children": ["today_title", "today_list"]
+    },
+    "today_title": {
+      "type": "Text",
+      "text": "今天要做",
+      "style": "caption",
+      "color": "secondary"
+    },
+    "today_list": {
+      "type": "List",
+      "items": "tasks",
+      "filter": "${$item.do_on == $calendar.today && $item.status != 'done' && $item.status != 'dropped'}",
+      "itemTemplate": "task_row"
+    },
+    "task_row": {
+      "type": "Grid",
+      "columns": "*,Auto",
+      "spacing": 8,
+      "children": ["task_check", "task_do_on"]
+    },
+    "task_check": {
+      "type": "CheckBox",
+      "column": 0,
+      "value": "${$item.status == 'done'}",
+      "text": "${$item.title}",
+      "onToggle": {
+        "type": "http.request",
+        "id": "toggle_done",
+        "jobKey": "${$item.id}",
+        "method": "POST",
+        "url": "${$settings.serverUrl}/api/mutate",
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "mutationId": "deskbox-${$item.id}-${$calendar.today}",
+          "items": [
+            {
+              "id": "${$item.id}",
+              "rev": "${$item.rev}",
+              "patch": { "status": "${$value ? 'done' : 'todo'}" }
+            }
+          ]
+        },
+        "stateMap": {
+          "lastOk": "json.results.0.ok",
+          "lastReason": "json.results.0.reason"
+        },
+        "then": [{ "type": "source.refresh", "sourceId": "snapshot" }]
+      }
+    },
+    "task_do_on": {
+      "type": "Text",
+      "column": 1,
+      "text": "${$item.do_on}",
+      "style": "caption",
+      "color": "secondary"
+    },
+    "warn_text": {
+      "type": "Text",
+      "when": "${state.lastOk == false}",
+      "text": "⚠ 没落盘：${state.lastReason} · 列表已按磁盘刷新",
+      "style": "caption",
+      "color": "warning"
+    },
+    "foot_row": {
+      "type": "Grid",
+      "columns": "*,Auto",
+      "spacing": 6,
+      "children": ["foot_hint", "open_btn"]
+    },
+    "foot_hint": {
+      "type": "Text",
+      "column": 0,
+      "text": "改期 · 排序 · 全景请回工作台",
+      "style": "caption",
+      "color": "secondary"
+    },
+    "open_btn": {
+      "type": "Button",
+      "column": 1,
+      "text": "打开工作台",
+      "variant": "subtle",
+      "onClick": { "type": "url.open", "url": "${$settings.serverUrl}" }
+    }
+  }
+}

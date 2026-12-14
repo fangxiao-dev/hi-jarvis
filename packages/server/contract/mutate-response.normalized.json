@@ -1,0 +1,11 @@
+{
+  "mutationId": "m-norm-01",
+  "results": [
+    {
+      "id": "t2",
+      "ok": true,
+      "newRev": "55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22cc33dd44",
+      "normalized": true
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{ "error": "forbidden_origin", "message": "不接受 Origin: https://evil.example.com" }

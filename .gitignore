@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+
+# 本机 vault 指向（模板见 vault.config.example.json）
+vault.config.json
+
+# 服务运行时产物（任何 vault 里都有：派生索引可丢弃 ADR-0005；备份/垃圾桶属于数据，真实 vault 不在本仓库）
+sample-vault/.index/
+sample-vault/.backup/
+sample-vault/_trash/
+# 写入失败时保留下来的临时文件（<原文件>.<8 位>.tmp）
+*.md.*.tmp

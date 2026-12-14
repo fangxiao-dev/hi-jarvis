@@ -1,0 +1,11 @@
+{
+  "error": "invalid_request",
+  "message": "请求体不合法",
+  "issues": [
+    "items[5]: 同一批次里 id「t1」出现了不止一次",
+    "items[0].patch.未知字段 nope",
+    "items[1].patch.id 不可修改",
+    "items[2].patch.parent: 把「t2」挂到「t3」下会成环",
+    "items[3]: 只能删除 task，「product」是 thread"
+  ]
+}

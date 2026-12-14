@@ -1,0 +1,52 @@
+/* 日期工具。全部按 UTC 算，避免时区/夏令时把「某一天」算偏。字符串日期 'YYYY-MM-DD' 可直接字典序比较。 */
+
+const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+const pad = (n: number) => (n < 10 ? '0' + n : '' + n)
+
+export function dparse(s: string): Date {
+  const [y, m, d] = s.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d))
+}
+export function dfmt(d: Date): string {
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+}
+export function addDays(s: string, n: number): string {
+  const d = dparse(s)
+  d.setUTCDate(d.getUTCDate() + n)
+  return dfmt(d)
+}
+/** 周一 = 0 … 周日 = 6 */
+export function dowMon0(s: string): number {
+  return (dparse(s).getUTCDay() + 6) % 7
+}
+export function wdName(s: string): string {
+  return WD[dparse(s).getUTCDay()]
+}
+/** '2026-12-13' → '12/13' */
+export function md(s: string): string {
+  return s.slice(5).replace('-', '/')
+}
+export function daysBetween(a: string, b: string): number {
+  return Math.round((dparse(b).getTime() - dparse(a).getTime()) / 864e5)
+}
+function week1Monday(y: number): string {
+  const jan4 = dfmt(new Date(Date.UTC(y, 0, 4)))
+  return addDays(jan4, -dowMon0(jan4))
+}
+/** ISO 周：'2026-12-13' → '2026-W50' */
+export function isoWeekOf(s: string): string {
+  const thu = addDays(s, -dowMon0(s) + 3)
+  const y = +thu.slice(0, 4)
+  const n = Math.round(daysBetween(week1Monday(y), thu) / 7) + 1
+  return `${y}-W${pad(n)}`
+}
+export function weekStart(w: string): string {
+  return addDays(week1Monday(+w.slice(0, 4)), (+w.slice(6) - 1) * 7)
+}
+export function weekEnd(w: string): string {
+  return addDays(weekStart(w), 6)
+}
+export function todayString(now = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}

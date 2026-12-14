@@ -1,0 +1,2 @@
+# Keep canonical sample Markdown as LF on Windows checkouts.
+sample-vault/**/*.md text eol=lf

@@ -1,0 +1,67 @@
+{
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "提交课程大作业",
+      "status": "todo",
+      "do_on": "2026-12-16",
+      "due": null,
+      "rank": 2048,
+      "thread": null,
+      "parent": null,
+      "links": [],
+      "notes": "",
+      "rev": "3b1f0c9d5e7a24681b3c5d7e9f0a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f20"
+    }
+  ],
+  "events": [],
+  "threads": [],
+  "workspace": {
+    "config": {
+      "breakpoint": 1180,
+      "spans": { "main": 58, "side": 42 },
+      "columns": [
+        { "span": "main", "widgets": [{ "widget": "TodayList", "title": "今日待办", "groupBy": "thread" }] },
+        {
+          "span": "side",
+          "widgets": [
+            { "widget": "WeekList", "title": "本周待办" },
+            { "widget": "Inbox", "title": "收件箱" },
+            { "widget": "Someday", "title": "待定" }
+          ]
+        }
+      ]
+    },
+    "rev": "7d1c0a6f2b9e48d3a5c7e1f0b2d4a6c8e0f2a4c6e8b0d2f4a6c8e0b2d4f6a8c0"
+  },
+  "errors": [
+    {
+      "path": "tasks/bad--x.md",
+      "id": "bad",
+      "kind": "invalid",
+      "message": "task 校验失败：status: Invalid option: expected one of \"inbox\"|\"todo\"|\"doing\"|\"blocked\"|\"done\"|\"dropped\"（原值 \"finished\"）"
+    },
+    {
+      "path": "tasks/dup--a.md",
+      "id": "dup",
+      "kind": "duplicate_id",
+      "message": "id「dup」被 2 个文件同时使用；不知道哪个对，都不显示。请改掉其中的 id。"
+    },
+    {
+      "path": "tasks/dup--b.md",
+      "id": "dup",
+      "kind": "duplicate_id",
+      "message": "id「dup」被 2 个文件同时使用；不知道哪个对，都不显示。请改掉其中的 id。"
+    },
+    {
+      "path": "tasks/plain.md",
+      "kind": "parse_error",
+      "message": "缺少 frontmatter：文件必须以 --- 开头"
+    },
+    {
+      "path": "workspace.json",
+      "kind": "parse_error",
+      "message": "workspace.json 不是合法 JSON：Unexpected end of JSON input"
+    }
+  ]
+}

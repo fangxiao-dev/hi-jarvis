@@ -1,0 +1,19 @@
+{
+  "mutationId": "m-insert-31",
+  "results": [
+    { "id": "n31", "ok": true, "newRev": "11aa22bb33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899" }
+  ],
+  "renumbered": [
+    {
+      "doOn": "2026-12-16",
+      "complete": true,
+      "results": [
+        { "id": "z", "ok": true, "newRev": "22bb33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11" },
+        { "id": "n0", "ok": true, "newRev": "33cc44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22" },
+        { "id": "n31", "ok": true, "newRev": "44dd55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22cc33" },
+        { "id": "a", "ok": true, "newRev": "55ee66ff77889900aabbccddeeff00112233445566778899aa11bb22cc33dd44" }
+      ],
+      "notAttempted": []
+    }
+  ]
+}

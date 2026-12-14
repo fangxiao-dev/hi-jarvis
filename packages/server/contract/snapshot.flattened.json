@@ -1,0 +1,64 @@
+{
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "提交课程大作业",
+      "status": "todo",
+      "do_on": "2026-12-16",
+      "due": "2027-01-10",
+      "rank": 2048,
+      "thread": "study",
+      "parent": null,
+      "links": [],
+      "notes": "备注正文\n",
+      "rev": "3b1f0c9d5e7a24681b3c5d7e9f0a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f20"
+    },
+    {
+      "id": "t2",
+      "title": "整理报销材料",
+      "status": "inbox",
+      "do_on": "2026-W51",
+      "due": null,
+      "rank": 1024,
+      "thread": "life",
+      "parent": "t1",
+      "links": ["assets/expense-checklist.png"],
+      "notes": "",
+      "rev": "a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f9"
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "title": "体检预约",
+      "date": "2026-12-22",
+      "end_date": null,
+      "kind": "appointment",
+      "thread": "life",
+      "rev": "c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3"
+    }
+  ],
+  "threads": [
+    {
+      "id": "life",
+      "title": "个人琐事",
+      "domain": "personal",
+      "color": "#16a34a",
+      "state": "active",
+      "canvas": null,
+      "rev": "5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70819203"
+    }
+  ],
+  "workspace": {
+    "config": {
+      "breakpoint": 900,
+      "spans": { "main": 2, "side": 1 },
+      "columns": [
+        { "span": "main", "widgets": [{ "widget": "today", "title": "今日", "groupBy": "thread" }] },
+        { "span": "side", "widgets": [{ "widget": "inbox", "title": "收件箱", "filter": { "thread": "life" } }] }
+      ]
+    },
+    "rev": "9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7"
+  },
+  "errors": []
+}

@@ -1,0 +1,5 @@
+{
+  "error": "not_found",
+  "message": "这些 id 不存在（或 id 重复）：ghost, dup",
+  "ids": ["ghost", "dup"]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@itinerary/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "tsx watch src/main.ts", "start": "tsx src/main.ts", "test": "vitest run", "typecheck": "tsc --noEmit" },
+  "dependencies": { "@itinerary/schema": "workspace:*", "@hono/node-server": "^1.19.0", "better-sqlite3": "13.2.0", "chokidar": "4.0.3", "hono": "^4.10.0", "yaml": "^2.9.1", "zod": "^4.6.7" },
+  "devDependencies": { "@types/better-sqlite3": "^7.6.13", "@types/node": "^26.6.12", "tsx": "^4.20.0", "typescript": "^7.0.2", "vitest": "^5.1.2" }
+}

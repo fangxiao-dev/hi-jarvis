@@ -1,0 +1,11 @@
+{
+  "config": {
+    "breakpoint": 700,
+    "spans": { "main": 2, "side": 1 },
+    "columns": [
+      { "span": "main", "widgets": [{ "widget": "today", "title": "今日", "groupBy": "thread" }] },
+      { "span": "side", "widgets": [{ "widget": "inbox", "title": "收件箱", "filter": { "thread": "life" } }] }
+    ]
+  },
+  "rev": "9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7"
+}

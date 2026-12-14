@@ -1,0 +1,1 @@
+{ "error": "forbidden", "message": "路径不许含 .. 或隐藏目录" }

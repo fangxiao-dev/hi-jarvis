@@ -1,0 +1,11 @@
+{
+  "mutationId": "m-drop-partial",
+  "results": [
+    {
+      "id": "t1",
+      "ok": false,
+      "reason": "write_failed",
+      "detail": "status 已改为 dropped，但移入 _trash 失败，文件仍在 tasks/t1--parent.md：rename 失败：EPERM EPERM: operation not permitted, rename 'tasks/t1--parent.md' -> '_trash/t1--parent.md'；文件保持原位"
+    }
+  ]
+}

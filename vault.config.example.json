@@ -1,0 +1,5 @@
+{
+  "vault": "D:/path/to/your/vault",
+  "host": "127.0.0.1",
+  "port": 4700
+}

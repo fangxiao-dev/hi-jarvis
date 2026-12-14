@@ -1,0 +1,13 @@
+{
+  "name": "itinerary-manager",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @itinerary/web --filter @itinerary/server dev",
+    "dev:server": "pnpm --filter @itinerary/server dev",
+    "start": "pnpm --filter @itinerary/server start",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm --filter @itinerary/web build",
+    "typecheck": "pnpm --filter @itinerary/web typecheck"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "changed": [
+    { "id": "t2", "rev": "99bbccddeeff00112233445566778899aa11bb22cc33dd44ee55ff6677889900" }
+  ],
+  "removed": ["t1"],
+  "mutationId": "m-drop"
+}
