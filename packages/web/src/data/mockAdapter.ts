@@ -291,7 +291,7 @@ export function createMockAdapter(): Adapter {
           const trashed: Trashed = {
             from: `tasks/${item.id}--mock.md`,
             trash: `_trash/${item.id}--mock.md`,
-            status: status === 'dropped' ? 'inbox' : status,
+            status: status === 'dropped' ? 'todo' : status,
           }
           trash.set(item.id, { data: { ...clone(rec.data as Task), status: 'dropped' }, rev: trashRev, trashed })
           results.push({ id: item.id, ok: true, newRev: trashRev, trashed, ...normalized })

@@ -6,6 +6,12 @@ export interface ItemData {
   type: 'item'
   taskId: string
   zone: ZoneSpec
+  /** 整组拖动（抓分组头）：这一组里**当前显示着**的任务 id，按显示顺序；taskId 是其中第一条。单条拖动没有这个字段。 */
+  groupIds?: string[]
+  /** 整组拖动：组名（「KaiSpan」），toast / 浮层 / 屏幕阅读器用 */
+  groupLabel?: string
+  /** 全景里抓**主题区的头**（不是任务）：拖到另一个主题区的前 / 后 = 换主题次序。taskId 是空串，没有 groupIds。 */
+  threadHead?: { id: string; label: string }
 }
 export interface ZoneData {
   type: 'zone'
@@ -26,6 +32,15 @@ export type DndData = ItemData | ZoneData | RunData | NavData
 
 export interface DndUi {
   activeTaskId: string | null
+  /** 正在整组拖动：这一组的任务 id 和组名（源头那几张卡据此画成「被拿走」的虚线框） */
+  groupIds?: string[]
+  groupLabel?: string
+  /** 正在拖全景里的主题区头：源头那个区画成「被拿走」，浮层画成一条主题头 */
+  threadHead?: { id: string; label: string }
+  /** 被拖那张卡起手时的高度（px） */
+  slotHeight?: number
+  /** 被拖那张卡起手时的宽度（px）：拖拽浮层保持原宽 */
+  slotWidth?: number
   target: {
     zoneId: string | null
     itemId: string | null
@@ -35,6 +50,10 @@ export interface DndUi {
     navDir: -1 | 1 | null
     /** 悬停在一个**不收**这条任务的格子上：原因文案（区变红 + 放手时 toast）。null = 收 */
     rejected: string | null
+    /** 整组拖动悬停在**另一组**上（换分组次序）：插入线画在那一组的前面 / 后面。null = 不是换序 */
+    groupPlace: 'before' | 'after' | null
+    /** 换序的插入线沿哪个方向：'y' = 横线（上下排的分组）；'x' = 竖线（全景网格里左右并排的主题区） */
+    groupAxis: 'x' | 'y' | null
   } | null
 }
 export const DndUiContext = createContext<DndUi>({ activeTaskId: null, target: null })

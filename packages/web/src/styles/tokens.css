@@ -14,46 +14,66 @@
  * `@theme static` = 即使工具类里没用到也输出变量（主题色位要被 JS 读取）。
  */
 @theme static {
-  /* ───────── 颜色：表面 / 文字 / 线 ───────── */
-  --color-bg: #0e1014;
-  --color-panel: #15181e;
-  --color-panel-2: #1a1e26;
-  --color-hover: #1c2029;
-  --color-line: #242934;
-  --color-line-2: #2f3542;
-  --color-fg: #e4e7ec;
-  --color-dim: #8a92a1;
-  --color-faint: #5a6271;
+  /* ───────── 颜色：语义 token（组件只用这一层）─────────
+   * 这里只做「名字 → 当前主题的变量」的接线；真正的色值在文件下方的两套调色板里（ADR-0012）。 */
+  --color-bg: var(--c-bg);
+  --color-panel: var(--c-panel);
+  --color-panel-2: var(--c-panel-2);
+  --color-task: var(--c-task);
+  --color-hover: var(--c-hover);
+  --color-line: var(--c-line);
+  --color-line-2: var(--c-line-2);
+  --color-focus: var(--c-focus);           /* 键盘焦点环（.focus-ring）：全站同一个宽度 / 偏移 / 色 */
+  --color-task-line: var(--c-task-line);   /* 微卡片的 1px 边框：比 line 还浅一级 */
+  --color-strong: var(--c-strong);         /* 标题里的 **粗体** */
+  --color-code-bg: var(--c-code-bg);       /* 标题里的 `行内代码` */
+  --color-code-line: var(--c-code-line);
+  --color-fg: var(--c-fg);
+  --color-dim: var(--c-dim);
+  --color-faint: var(--c-faint);
+  --color-stance: var(--c-stance);   /* 逾期立场文案：比 faint 略深，对比度 ≥ 4.5（产品立场，读不清等于没有） */
+  --color-brand: var(--c-brand);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-ok: var(--c-ok);
+  --color-warn: var(--c-warn);
+  --color-danger: var(--c-danger);
+  --color-thread-1: var(--c-thread-1);
+  --color-thread-2: var(--c-thread-2);
+  --color-thread-3: var(--c-thread-3);
+  --color-thread-4: var(--c-thread-4);
+  --color-thread-5: var(--c-thread-5);
+  --color-thread-6: var(--c-thread-6);
+  --shadow-card: var(--c-shadow-card);
+  --shadow-task: var(--c-shadow-task);              /* 微卡片静止 */
+  --shadow-task-hover: var(--c-shadow-task-hover);  /* 微卡片 hover 浮起 */
+  --shadow-lift: var(--c-shadow-lift);              /* 被抓起的那一张 */
 
-  /* ───────── 颜色：语义 ───────── */
-  --color-brand: #7c8cff;
-  --color-ok: #3ecf8e;
-  --color-warn: #e8a64a;
-  --color-danger: #f0605b;
-
-  /* ───────── 6 个主题（Thread）色位 ─────────
-   * Thread.color 在数据里是显式色值（CONTEXT.md），这 6 个是「新建主题时的候选色板」，
-   * 也是 mock fixture 里 6 条线用的值。要换色板改这里；UI 取色板用 THREAD_SLOTS（src/lib/tokens.ts）读它们。 */
-  --color-thread-1: #5b9cff;
-  --color-thread-2: #34c7b0;
-  --color-thread-3: #e5c04a;
-  --color-thread-4: #a78bfa;
-  --color-thread-5: #f06fa8;
-  --color-thread-6: #f0a35e;
-
-  /* ───────── 字号梯度 ─────────（rem：跟随用户浏览器字号） */
-  --text-2xs: 0.65625rem;               /* 10.5px  chip、徽标 */
-  --text-2xs--line-height: 1rem;
-  --text-xs: 0.71875rem;                /* 11.5px  次要信息、分组头 */
-  --text-xs--line-height: 1.125rem;
-  --text-sm: 0.78125rem;                /* 12.5px  控件、菜单 */
-  --text-sm--line-height: 1.25rem;
-  --text-base: 0.84375rem;              /* 13.5px  正文（卡片标题） */
+  /* ───────── 字号梯度 ─────────（rem：跟随用户浏览器字号）
+   * 整套比例一起上调了两档（每一级 +1.5~2.5px，约 ×1.15；原值：10.5 / 11.5 / 12.5 / 13.5 / 15 / 17）。
+   * 行高跟着放：带 rem 的那几级按同一比例放大（约 1.5~1.6 倍字号），base 以上用无单位倍数，自然跟字号走。
+   * 要再放大 / 缩小：把这一组和下面两个密度档里的 --text-base / --text-xs 一起改，别单改某一级——级差就是比例。 */
+  --text-2xs: 0.75rem;                  /* 12px    chip、徽标 */
+  --text-2xs--line-height: 1.125rem;
+  --text-xs: 0.8125rem;                 /* 13px    次要信息、分组头 */
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.90625rem;                /* 14.5px  控件、菜单 */
+  --text-sm--line-height: 1.4375rem;
+  --text-base: 0.96875rem;              /* 15.5px  正文（卡片标题） */
   --text-base--line-height: 1.4;
-  --text-lg: 0.9375rem;                 /* 15px    弹窗标题 */
+  --text-lg: 1.0625rem;                 /* 17px    弹窗标题 */
   --text-lg--line-height: 1.4;
-  --text-hero: 1.0625rem;               /* 17px    主 widget 标题 */
+  --text-hero: 1.21875rem;              /* 19.5px  主 widget 标题 */
   --text-hero--line-height: 1.3;
+  --text-row: 0.875rem;                 /* 14px    任务卡标题（第十二轮：信息密度，原来跟 text-base 走 15.5px / 今日主角 17px） */
+  --text-row--line-height: 1.4;
+  --text-title: 1.0625rem;              /* 17px    widget 标题（侧栏卡；原 22px） */
+  --text-title--line-height: 1.2;
+  --text-display: 1.5rem;               /* 24px    今日（中栏主角）的标题和计数（原 42px） */
+  --text-display--line-height: 1.15;
+
+  /* ───────── 字体栈（两套主题共用；不引外部字体资源）───────── */
+  --font-mono: Consolas, "JetBrains Mono", "Cascadia Mono", monospace;   /* 行内代码；本机字体，不引外部资源 */
+  --font-sans: "Segoe UI", "Microsoft YaHei", "微软雅黑", system-ui, -apple-system, sans-serif;
 
   /* ───────── 圆角梯度 ─────────
    * shadcn 组件里的 rounded-sm/md/lg/xl 全吃这一组（原本是 calc(var(--radius)*k)，这里改成直接可读的数）。 */
@@ -66,54 +86,153 @@
   --radius-3xl: 1rem;
   --radius-4xl: 1.25rem;
   --radius-pill: 62.4375rem;
+  --radius-card: 1.125rem;              /* 18px  widget 卡片 */
+  --radius-task: 0.5rem;                /* 8px   任务微卡片（嵌套圆角：内 = 外 18 − 间距，不能再用大圆角变药丸） */
+
+  /* ───────── 动效（形态，两套主题共用）───────── */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);   /* 弹簧：略过冲再回 */
+  /* 柔：慢起慢停的 S 曲线、不过冲。只有「高度在变、下面的东西跟着动」的地方用它——--ease-spring 的过冲会让下面的卡片多弹一下（抽搐）；
+     也不用 ease-out 类的急刹曲线：(0.22,1,0.36,1) 第一帧就走掉 6.4px / 17px，看上去是「跳」。这条第一帧 0.7px、最快的一帧 3.9px。 */
+  --ease-soft: cubic-bezier(0.3, 0, 0.2, 1);
+  --duration-reveal: 200ms;                           /* hover 展开 / 收起操作栏那一行 */
+  --duration-reveal-fade: 110ms;                      /* 操作栏淡入 */
+  --delay-reveal-fade: 90ms;                          /* 淡入等行撑开大半再出，免得和标题最后一行叠在一起 */
+  --animate-lift-in: lift-in 0.28s var(--ease-spring) both;
+  --animate-slot-in: slot-in 0.4s var(--ease-spring) both;
+  @keyframes lift-in {
+    from { scale: 1; rotate: 0deg; }
+    to { scale: 1.02; rotate: 1.5deg; }
+  }
+  @keyframes slot-in {
+    from { opacity: 0; transform: scaleY(0.5); }
+    to { opacity: 1; transform: scaleY(1); }
+  }
 
   /* ───────── 间距：全局乘数 ───────── */
   --spacing: 0.25rem;                   /* 1 单位 = 4px；p-2 = 8px */
 
   /* ───────── 语义密度 token（调密度主要改这一组）───────── */
-  --spacing-row-y: 0.25rem;             /* 卡片行上下内边距            py-row-y */
-  --spacing-row-x: 0.5rem;              /* 卡片行左右内边距            px-row-x */
+  --spacing-row-y: 0.5rem;              /* 卡片行上下内边距            py-row-y */
+  --spacing-row-x: 0.75rem;             /* 卡片行左右内边距（和上下 0.5 合成 8px 12px） px-row-x */
+  --check-nudge: 0px;                   /* 勾选圈相对第一行行盒中线的光学微调。第十二轮 14px 字号下重新实测（4× 缩放截图量墨迹）：「洗衣服」墨迹中心比行盒中线高 0.17px，圈在 0.5px 微调时比墨迹中心低 0.47px → 归零后 ≈ 0.0px */
+  --spacing-lead: 0.5rem;               /* 勾选圈 / 标题 / 标签列之间的间距 8px     gap-x-lead */
   --spacing-cluster: 0.4375rem;         /* 一行里 chip/标题/按钮的间距 gap-cluster */
-  --spacing-stack: 0.0625rem;           /* 相邻卡片间距                my-stack */
+  --spacing-stack: 0.375rem;            /* 相邻卡片间距 6px            my-stack */
   --spacing-head-y: 0.4375rem;          /* widget 头部上下内边距       py-head-y */
   --spacing-head-x: 0.625rem;
-  --spacing-body: 0.375rem;             /* widget 主体内边距           p-body */
-  --spacing-widget: 0.75rem;            /* widget 之间的间距           gap-widget / mb-widget */
-  --spacing-page-x: 0.875rem;           /* 页面左右留白 */
-  --spacing-page-y: 0.75rem;
+  --spacing-body: 0.25rem;              /* widget 主体内边距           p-body */
+  --spacing-widget: 0.875rem;           /* widget 之间的间距           gap-widget / mb-widget */
+  --spacing-page-x: 1.75rem;           /* 页面左右留白 */
+  --spacing-page-y: 1.5rem;
+  --spacing-rail-top: 3.5625rem;          /* 常驻栏（column.sticky）贴顶的位置 = 顶栏高度 + 页面上边距；改顶栏高度时同步改 */
+  --spacing-card: 1rem;                 /* widget 卡片内边距 16px（原 24px） */
+  --spacing-card-hero: 1rem;            /* 中栏主角卡片内边距（原 34px；现在和别的栏一样） */
   --spacing-check: 1rem;                /* 完成圆圈尺寸                size-check */
   --spacing-check-hero: 1.125rem;
 }
 
 /* ───────── 密度档位：只覆盖语义密度 token ───────── */
 html[data-density='compact'] {
-  --spacing-row-y: 0.125rem;
-  --spacing-row-x: 0.375rem;
+  --spacing-row-y: 0.375rem;
+  --spacing-row-x: 0.625rem;
   --spacing-cluster: 0.3125rem;
-  --spacing-stack: 0;
+  --spacing-stack: 0.25rem;
   --spacing-head-y: 0.25rem;
   --spacing-widget: 0.5rem;
   --spacing-check: 0.875rem;
   --spacing-check-hero: 1rem;
-  --text-base: 0.78125rem;
-  --text-xs: 0.65625rem;
+  --text-base: 0.90625rem;              /* 14.5px（原 12.5） */
+  --text-xs: 0.75rem;                   /* 12px（原 10.5） */
 }
 html[data-density='comfortable'] {
-  --spacing-row-y: 0.4375rem;
-  --spacing-row-x: 0.625rem;
+  --spacing-row-y: 0.75rem;
+  --spacing-row-x: 1rem;
   --spacing-cluster: 0.5rem;
-  --spacing-stack: 0.125rem;
+  --spacing-stack: 0.625rem;
   --spacing-head-y: 0.625rem;
   --spacing-widget: 1rem;
   --spacing-check: 1.125rem;
   --spacing-check-hero: 1.25rem;
-  --text-base: 0.9375rem;
-  --text-xs: 0.78125rem;
+  --text-base: 1.0625rem;               /* 17px（原 15） */
+  --text-xs: 0.90625rem;                /* 14.5px（原 12.5） */
 }
 
 /* ───────── shadcn 语义变量 → 指向上面的 token（只接线，不放色值） ───────── */
-:root {
+/* ───────── 两套调色板（ADR-0012：只有颜色分叉，别的什么都不许分叉）─────────
+ * light = 新设计，色值取自 investigation/visual-style/sample-d.html。默认；没有 data-theme 属性时也是它。
+ * dark  = 改版前 tokens.css 里的原值，按语义 token 重新映射，没有重新设计。 */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --c-bg: #efefec;
+  --c-panel: #f8f8f6;
+  --c-panel-2: #fdfdfc;                 /* 浮层（菜单/弹窗/拖拽影子）与「卡里的卡」 */
+  --c-task: #fdfdfc;
+  --c-hover: rgba(0, 0, 0, 0.05);
+  --c-line: rgba(0, 0, 0, 0.08);        /* 发丝线 */
+  --c-line-2: rgba(0, 0, 0, 0.16);
+  --c-task-line: rgba(0, 0, 0, 0.06);
+  --c-focus: rgba(0, 102, 204, 0.6);
+  --c-strong: #000000;
+  --c-code-bg: rgba(0, 0, 0, 0.045);
+  --c-code-line: rgba(0, 0, 0, 0.06);
+  --c-fg: #1d1d1f;
+  --c-dim: #515156;
+  --c-faint: #7c7c82;
+  --c-stance: #6c6c72;
+  --c-brand: #0066cc;
+  --c-brand-soft: rgba(0, 102, 204, 0.08);
+  --c-ok: #1f8a4c;
+  --c-warn: #a85f00;
+  --c-danger: #d70015;
+  --c-thread-1: #2f7be0;
+  --c-thread-2: #17a08c;
+  --c-thread-3: #c79a10;
+  --c-thread-4: #7c5ce0;
+  --c-thread-5: #d6417f;
+  --c-thread-6: #d57a28;
+  --c-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 28px -12px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  --c-shadow-task: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --c-shadow-task-hover: 0 10px 22px -10px rgba(0, 0, 0, 0.2), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --c-shadow-lift: 0 26px 46px -12px rgba(0, 0, 0, 0.3), 0 8px 16px -4px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+}
+:root[data-theme='dark'] {
   color-scheme: dark;
+  --c-bg: #0e1014;
+  --c-panel: #15181e;
+  --c-panel-2: #1a1e26;
+  --c-task: #1a1e26;
+  --c-hover: #1c2029;
+  --c-line: #242934;
+  --c-line-2: #2f3542;
+  --c-task-line: #242934;
+  --c-focus: rgba(124, 140, 255, 0.75);
+  --c-strong: #ffffff;
+  --c-code-bg: rgba(255, 255, 255, 0.07);
+  --c-code-line: rgba(255, 255, 255, 0.1);
+  --c-fg: #e4e7ec;
+  --c-dim: #8a92a1;
+  --c-faint: #5a6271;
+  --c-stance: #7e8797;
+  --c-brand: #7c8cff;
+  --c-brand-soft: rgba(124, 140, 255, 0.12);
+  --c-ok: #3ecf8e;
+  --c-warn: #e8a64a;
+  --c-danger: #f0605b;
+  --c-thread-1: #5b9cff;
+  --c-thread-2: #34c7b0;
+  --c-thread-3: #e5c04a;
+  --c-thread-4: #a78bfa;
+  --c-thread-5: #f06fa8;
+  --c-thread-6: #f0a35e;
+  --c-shadow-card: 0 0 0 1px #242934;  /* 旧版的 1px 描边，换成等价的 ring */
+  /* 深色下阴影要更重才看得出（底色本身就暗）；被抓起的那张另加一圈亮边，否则糊进背景。同样只是颜色类的值，走 token */
+  --c-shadow-task: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --c-shadow-task-hover: 0 10px 22px -10px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --c-shadow-lift: 0 26px 46px -12px rgba(0, 0, 0, 0.8), 0 8px 16px -4px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+:root {
   --radius: 0.375rem;
   --background: var(--color-bg);
   --foreground: var(--color-fg);

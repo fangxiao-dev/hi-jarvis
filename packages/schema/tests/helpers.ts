@@ -2,7 +2,7 @@
  * 测试夹具。canonical 样例是**手工拼**出来的（不用 serializeTask 生成，否则是循环论证）。
  * canonical = LF、无 BOM、单文档、无锚点；键序 id,title,status,do_on,due,rank,thread,parent,links；空字段省略。
  */
-const STATUSES = ['inbox', 'todo', 'doing', 'blocked', 'done', 'dropped'] as const
+const STATUSES = ['todo', 'doing', 'blocked', 'done', 'dropped'] as const
 
 const BODIES = [
   '',
@@ -13,7 +13,7 @@ const BODIES = [
 ]
 
 export function canonicalSample(i: number): string {
-  const lines = [`id: t${i}`, i % 3 === 0 ? `title: 整理报销材料 ${i}` : `title: Task ${i}`, `status: ${STATUSES[i % 6]}`]
+  const lines = [`id: t${i}`, i % 3 === 0 ? `title: 整理报销材料 ${i}` : `title: Task ${i}`, `status: ${STATUSES[i % STATUSES.length]}`]
   if (i % 4 === 0) lines.push(`do_on: 2026-12-${String(1 + (i % 28)).padStart(2, '0')}`)
   else if (i % 4 === 1) lines.push(`do_on: 2026-W${String(1 + (i % 52)).padStart(2, '0')}`)
   if (i % 5 === 0) lines.push('due: 2027-01-10')

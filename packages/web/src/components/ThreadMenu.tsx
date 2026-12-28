@@ -6,17 +6,41 @@ import { setThread } from '@/data/actions'
 import { UNCAT } from '@/domain/queries'
 import type { Task } from '@/domain/types'
 import type { View } from '@/domain/view'
+import { plainTitle } from '@/lib/inlineMd'
+
+/**
+ * 主题的选项列表：每个 active 主题 + 未分类，当前那项置灰并标「当前」。卡片上的换主题（ThreadMenu）和新建面板的主题选择器共用它。
+ * current / onPick 的 key：主题 id，或 UNCAT（= 无分类）。
+ */
+export function ThreadMenuItems({ view, current, onPick }: { view: View; current: string; onPick: (key: string) => void }) {
+  const active = view.threads.filter((t) => t.state === 'active')
+  return (
+    <>
+      {active.map((t) => (
+        <DropdownMenuItem key={t.id} disabled={t.id === current} onSelect={() => onPick(t.id)}>
+          <ThreadDot thread={t} />
+          <span className="flex-1 truncate">{t.title}</span>
+          {t.id === current && <span className="text-xs text-faint">当前</span>}
+        </DropdownMenuItem>
+      ))}
+      <DropdownMenuItem disabled={current === UNCAT} onSelect={() => onPick(UNCAT)}>
+        <ThreadDot thread={null} />
+        <span className="flex-1">未分类</span>
+        {current === UNCAT && <span className="text-xs text-faint">当前</span>}
+      </DropdownMenuItem>
+    </>
+  )
+}
 
 /** 换主题。菜单/定位/键盘导航/Esc 全是 Radix（shadcn dropdown-menu）的，这里只管内容。 */
 export function ThreadMenu({ task, view, variant }: { task: Task; view: View; variant: 'tag' | 'button' }) {
   const cur = task.thread && view.threadById.has(task.thread) ? task.thread : UNCAT
   const th = view.threadById.get(task.thread ?? '')
-  const active = view.threads.filter((t) => t.state === 'active')
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {variant === 'tag' ? (
-          <button type="button" title={`${th?.title ?? '未分类'} · 点击换主题`} className="-mx-1 flex-none rounded-xs border border-transparent px-1 hover:border-brand hover:text-fg">
+          <button type="button" title={`${th?.title ?? '未分类'} · 点击换主题`} className="focus-ring relative -mx-1.5 flex flex-none items-center rounded-md px-1.5 py-0 after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] hover:text-fg">
             <ThreadLabel thread={th} />
           </button>
         ) : (
@@ -26,19 +50,8 @@ export function ThreadMenu({ task, view, variant }: { task: Task; view: View; va
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuLabel className="truncate">换主题 · {task.title}</DropdownMenuLabel>
-        {active.map((t) => (
-          <DropdownMenuItem key={t.id} disabled={t.id === cur} onSelect={() => void setThread(task.id, t.id)}>
-            <ThreadDot thread={t} />
-            <span className="flex-1 truncate">{t.title}</span>
-            {t.id === cur && <span className="text-xs text-faint">当前</span>}
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuItem disabled={cur === UNCAT} onSelect={() => void setThread(task.id, UNCAT)}>
-          <ThreadDot thread={null} />
-          <span className="flex-1">未分类</span>
-          {cur === UNCAT && <span className="text-xs text-faint">当前</span>}
-        </DropdownMenuItem>
+        <DropdownMenuLabel className="truncate">换主题 · {plainTitle(task.title)}</DropdownMenuLabel>
+        <ThreadMenuItems view={view} current={cur} onPick={(key) => void setThread(task.id, key)} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

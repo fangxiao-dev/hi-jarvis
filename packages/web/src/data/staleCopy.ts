@@ -4,6 +4,7 @@
  * 写给单机用户看的：「对方」在这个项目里其实就是他自己——在 Obsidian 里保存了这个文件、或另一个标签页 / agent 写了它。
  * 所以直说「文件在页面之外被改过」，并且把两个按钮各自会发生什么写清楚。
  */
+import { plainTitle } from '@/lib/inlineMd'
 export const STALE_KEEP = '保留文件里的'
 export const STALE_OVERWRITE = '用我的覆盖'
 
@@ -18,7 +19,7 @@ export const failToastId = (itemId: string) => `fail:${itemId}`
 export function staleToastCopy(title: string, diff: string[]): { title: string; description: string } {
   const mine = diff.length ? diff.join('；').slice(0, 80) : '你这次的改动'
   return {
-    title: `「${title}」在页面之外被改过（比如你在 Obsidian 里保存了它）`,
+    title: `「${plainTitle(title)}」在页面之外被改过（比如你在 Obsidian 里保存了它）`,
     description: [
       `页面已换成文件里的最新内容，你这次的改动没有保存。想改的话请再操作一次，或：`,
       `· ${STALE_KEEP}：不再改动，以文件为准`,

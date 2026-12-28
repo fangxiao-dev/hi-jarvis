@@ -13,18 +13,20 @@
  * 响应式：≥ lg(1024px) 是 7 列；更窄时 7 个格子竖着排成一列（每格占满宽度）——7 列在 620px 下每列只有 ~75px，
  * 中文标题会被挤成一字一行，所以不硬塞。
  */
-import { ChevronLeft, ChevronRight, GripVertical } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useId, useState, type CSSProperties } from 'react'
+import { AddRow } from '@/components/AddRow'
 import { ThreadDot, ThreadLabel } from '@/components/ThreadLabel'
 import { ShowHiddenToggle } from '@/components/ShowHiddenToggle'
 import { DndLayer } from '@/components/dnd/DndLayer'
 import { NavDrop } from '@/components/dnd/NavDrop'
 import { DropZone, SortableTask, DraggableTask } from '@/components/dnd/DropZone'
-import type { CardDnd } from '@/components/TaskCard'
+import { TaskCard, type CardDnd } from '@/components/TaskCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { createOnDay } from '@/data/actions'
 import { useQueryCtx, useView } from '@/data/hooks'
-import { md, wdName } from '@/domain/dates'
+import { fmtWeekRange, md, wdName } from '@/domain/dates'
 import { overdueDays } from '@/domain/doOn'
 import { isOverdueOn, shiftWeek, weekModel, type CalDay } from '@/domain/calendar'
 import type { CalEvent, Task } from '@/domain/types'
@@ -33,51 +35,51 @@ import { getToday, thisWeek } from '@/lib/clock'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 
-const KIND: Record<CalEvent['kind'], { label: string; cls: string }> = {
-  deadline: { label: '截止', cls: 'border-l-danger bg-danger/10 text-danger' },
-  appointment: { label: '预约', cls: 'border-l-brand bg-brand/10 text-brand' },
-  milestone: { label: '里程碑', cls: 'border-l-warn bg-warn/10 text-warn' },
-  anniversary: { label: '纪念日', cls: 'border-l-thread-5 bg-thread-5/10 text-thread-5' },
+const KIND: Record<CalEvent['kind'], { label: string; cls: string; bar: string }> = {
+  deadline: { label: '截止', cls: 'border-l-danger bg-danger/10 text-danger', bar: 'bg-danger' },
+  appointment: { label: '预约', cls: 'border-l-brand bg-brand/10 text-brand', bar: 'bg-brand' },
+  milestone: { label: '里程碑', cls: 'border-l-warn bg-warn/10 text-warn', bar: 'bg-warn' },
+  anniversary: { label: '纪念日', cls: 'border-l-thread-5 bg-thread-5/10 text-thread-5', bar: 'bg-thread-5' },
 }
 
-/** 挂历里的紧凑卡：只拖不勾（CONTEXT.md「视图」：执行动作留在工作台）。抓手常显——触屏和键盘都要能起手。 */
-function CalChip({ task, view, dnd, today, className }: { task: Task; view: View; dnd: CardDnd; today: string; className?: string }) {
+/**
+ * 格子里事件色条的图例。**它是图例，不是筛选器**（这几个标签从来没有 onClick，也不改任何查询）——
+ * 所以画成「小色条 + 灰字」：没有底色、没有边框、不能点，放在网格下面，不再紧挨着「显示已隐藏」开关（那个才是真开关）。
+ */
+function EventLegend() {
+  return (
+    <ul data-slot="cal-legend" aria-label="事件色条图例" className="m-0 mt-2 flex list-none flex-wrap items-center gap-x-3 gap-y-0.5 p-0 text-2xs text-faint">
+      <li>事件色条：</li>
+      {(Object.keys(KIND) as CalEvent['kind'][]).map((k) => (
+        <li key={k} className="flex items-center gap-1">
+          <span aria-hidden className={cn('inline-block h-3 w-[3px] rounded-xs', KIND[k].bar)} />
+          {KIND[k].label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * 挂历里的任务卡：就是工作台那个 TaskCard（同一套圆角、同一个「标题行 + 元数据行」结构），只是换了几个开关——
+ * 小号、没有勾选圈（只拖不勾，CONTEXT.md「视图」：执行动作留在工作台）、没有操作区、抓手常显（触屏和键盘都要能起手）、左缘主题色条。
+ */
+function CalChip({ task, view, dnd, today }: { task: Task; view: View; dnd: CardDnd; today: string }) {
   const th = task.thread ? view.threadById.get(task.thread) : undefined
-  const parent = task.parent ? view.taskById.get(task.parent) : undefined
-  const done = task.status === 'done'
   const overdue = isOverdueOn(task, today)
   return (
-    <div
-      ref={dnd.setNodeRef}
-      data-slot="cal-chip"
-      data-id={task.id}
-      data-overdue={overdue ? '' : undefined}
-      className={cn(
-        'relative my-0.5 flex min-w-0 items-start gap-0.5 rounded-sm border border-l-[3px] border-line-2 bg-panel-2 py-0.5 pr-1 pl-0 text-xs',
-        overdue && 'border-warn/50 bg-warn/5',
-        done && 'opacity-60',
-        dnd.isDragging && 'opacity-35',
-        className,
-      )}
-      style={th ? { borderLeftColor: th.color } : undefined}
-    >
-      {dnd.indicator && (
-        <span aria-hidden data-slot="drop-indicator" className={cn('pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-pill bg-brand', dnd.indicator === 'before' ? '-top-px' : '-bottom-px')} />
-      )}
-      <button
-        type="button"
-        {...dnd.handle}
-        data-slot="drag-handle"
-        aria-label={`拖动「${task.title}」`}
-        title="拖到别的天 = 改期；拖到顶部横带 = 降到周。键盘：空格拿起，方向键移动，空格放下"
-        className="flex-none cursor-grab touch-none rounded-xs p-0.5 text-faint hover:text-fg focus-visible:text-fg active:cursor-grabbing"
-      >
-        <GripVertical className="size-3.5" />
-      </button>
-      <span className="min-w-0 flex-1 leading-snug break-words">
-        <span className={cn(done && 'text-faint line-through')}>{task.title}</span>
-        {parent && <span className="block truncate text-2xs text-faint">↳ {parent.title}</span>}
-        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1">
+    <TaskCard
+      task={task}
+      view={view}
+      dnd={dnd}
+      compact
+      check={false}
+      actions={null}
+      accent={th?.color}
+      warn={overdue}
+      slotName="cal-chip"
+      meta={
+        <>
           {/* 宽格里只有色点（名字太占地方，title 里有）；一列竖排时有的是地方，显示全名 */}
           <span className="lg:hidden">
             <ThreadLabel thread={th} />
@@ -88,9 +90,9 @@ function CalChip({ task, view, dnd, today, className }: { task: Task; view: View
           {overdue && <Badge variant="over">逾期 {overdueDays(task, today)} 天</Badge>}
           {task.status === 'doing' && <Badge variant="doing">进行中</Badge>}
           {task.status === 'blocked' && <Badge variant="blocked">阻塞</Badge>}
-        </span>
-      </span>
-    </div>
+        </>
+      }
+    />
   )
 }
 
@@ -105,10 +107,13 @@ function EventBar({ e }: { e: CalEvent }) {
 }
 
 function DayCell({ day, scope, view, today }: { day: CalDay; scope: string; view: View; today: string }) {
+  const [adding, setAdding] = useState(false)
   const zone = { kind: 'day' as const, doOn: day.date, scope, label: `${md(day.date)} 这天` }
+  // 过去的格子不收未完成项（放进去立刻逾期），新建出来的也是未完成——所以只有今天及以后有入口
+  const canAdd = !day.isPast || day.isToday
   return (
-    <div data-day={day.date} className={cn('min-w-0 bg-panel', day.isToday && 'bg-brand/8', day.isPast && !day.isToday && 'bg-panel/70')}>
-      <DropZone zone={zone} ids={day.tasks.map((t) => t.id)} className="h-full min-h-14 p-1 lg:min-h-36">
+    <div data-day={day.date} className={cn('group/day min-w-0 bg-panel', day.isToday && 'bg-brand/8', day.isPast && !day.isToday && 'bg-panel/70')}>
+      <DropZone zone={zone} spring={false} ids={day.tasks.map((t) => t.id)} className="h-full min-h-14 p-1 lg:min-h-36">
         <div className={cn('mb-0.5 flex items-baseline gap-1.5 px-0.5 text-xs', day.isToday ? 'font-semibold text-brand' : 'text-dim')}>
           <span>{wdName(day.date)}</span>
           <span>{md(day.date)}</span>
@@ -120,6 +125,22 @@ function DayCell({ day, scope, view, today }: { day: CalDay; scope: string; view
         {day.tasks.map((t) => (
           <SortableTask key={t.id} task={t} view={view} render={(dnd) => <CalChip task={t} view={view} dnd={dnd} today={today} />} />
         ))}
+        {canAdd &&
+          (adding ? (
+            <AddRow label="新建任务" placeholder="标题，回车创建" hint={`排在 ${md(day.date)} · Esc 取消`} onCreate={(t) => void createOnDay(t, day.date)} onClose={() => setAdding(false)} />
+          ) : (
+            <Button
+              variant="ghost"
+              size="xs"
+              data-slot="cal-add"
+              title={`在 ${md(day.date)} ${wdName(day.date)} 新建一条任务`}
+              onClick={() => setAdding(true)}
+              // 桌面 hover / 键盘聚焦时浮现；触屏和一列竖排（< lg）常显——不能只有 hover 才够得着
+              className="mt-0.5 h-5 gap-1 px-1.5 text-xs font-normal text-dim opacity-0 group-focus-within/day:opacity-100 group-hover/day:opacity-100 pointer-coarse:opacity-100 max-lg:opacity-100"
+            >
+              <Plus className="size-3" /> 新建
+            </Button>
+          ))}
       </DropZone>
     </div>
   )
@@ -149,7 +170,11 @@ export function CalendarView({ week }: { week: string | null }) {
   const m = weekModel(view, q, w)
   const go = (to: string) => navigate({ view: 'cal', week: to === cur ? null : to })
   // 横带不是排序区：周型任务没有「这一周里的第几个」的屏幕邻居（横向铺开），所以只当落点（ids 空 = 放下不写 rank）
-  const bandZone = { kind: 'float' as const, doOn: w, scope, label: `${w} 周浮动` }
+  const range = fmtWeekRange(w)
+  const bandZone = { kind: 'float' as const, doOn: w, scope, label: `${range} 周浮动` }
+  // 副标题：本周 / 不在今年时说年份（范围里没有年）
+  const [sy, ey, ty] = [m.start.slice(0, 4), m.end.slice(0, 4), today.slice(0, 4)]
+  const sub = [w === cur ? '本周' : null, sy !== ty || ey !== ty ? `${sy === ey ? sy : `${sy}–${ey}`} 年` : null].filter(Boolean).join(' · ')
 
   return (
     <DndLayer onNavigate={(dir) => go(shiftWeek(w, dir))}>
@@ -173,20 +198,10 @@ export function CalendarView({ week }: { week: string | null }) {
           <Button variant="outline" size="xs" disabled={w === cur} onClick={() => go(cur)}>
             回到本周
           </Button>
-          <h1 className="m-0 text-hero font-semibold whitespace-nowrap">{w}</h1>
-          <span className="text-xs whitespace-nowrap text-dim">
-            {md(m.start)} – {md(m.end)}
-            {w === cur ? ' · 本周' : ''}
-          </span>
+          <h1 className="m-0 text-hero font-semibold whitespace-nowrap">{range}</h1>
+          {sub && <span className="text-xs whitespace-nowrap text-dim">{sub}</span>}
           <div className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <ShowHiddenToggle />
-            <div className="flex flex-wrap gap-1 text-2xs">
-              {(Object.keys(KIND) as CalEvent['kind'][]).map((k) => (
-                <span key={k} className={cn('rounded-xs border-l-[3px] px-1.5', KIND[k].cls)}>
-                  {KIND[k].label}
-                </span>
-              ))}
-            </div>
           </div>
         </div>
 
@@ -194,7 +209,7 @@ export function CalendarView({ week }: { week: string | null }) {
           <div data-slot="earlier-overdue" className="mb-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warn/30 bg-warn/5 px-2 py-1 text-xs text-warn">
             <span>更早的周还有 {m.earlierOverdue.count} 项逾期，留在原来的日子上（不会自动顺延）</span>
             <Button variant="outline" size="xs" className="h-5 px-1.5 text-xs" onClick={() => go(m.earlierOverdue.firstWeek!)}>
-              看最早的一周 {m.earlierOverdue.firstWeek}
+              看最早的一周 {fmtWeekRange(m.earlierOverdue.firstWeek)}
             </Button>
           </div>
         )}
@@ -203,10 +218,10 @@ export function CalendarView({ week }: { week: string | null }) {
           <div data-slot="cal-band" data-week={w} className="min-w-0 bg-panel-2 lg:col-span-7">
             <DropZone zone={bandZone} ids={[]} className="min-h-9 px-2 py-1">
               <div className="flex min-w-0 flex-wrap items-center gap-1">
-                <span className="mr-1 text-xs whitespace-nowrap text-brand" title="周型 do_on：认了这一周，还没定哪天">
-                  {w} 周内
+                <span className="mr-1 text-xs whitespace-nowrap text-brand" title="认了这一周，还没定哪天">
+                  {range} 周内
                 </span>
-                {m.band.length === 0 && <span className="min-w-0 text-xs text-faint">没定哪天的放这里 · 拖到这里 = 降精度到 {w}</span>}
+                {m.band.length === 0 && <span className="min-w-0 text-xs text-faint">没定哪天的放这里 · 拖到这里 = 放入本周 {range}</span>}
                 {m.band.map((t) => (
                   <div key={t.id} className="min-w-0 max-w-full lg:max-w-[16rem]">
                     <DraggableTask task={t} view={view} zone={{ ...bandZone, ids: [] }} render={(dnd) => <CalChip task={t} view={view} dnd={dnd} today={today} />} />
@@ -219,8 +234,9 @@ export function CalendarView({ week }: { week: string | null }) {
             <DayCell key={d.date} day={d} scope={scope} view={view} today={today} />
           ))}
         </div>
+        <EventLegend />
         <p className="mt-2 text-xs text-faint">
-          只拖不勾：拖到另一天 = 改期，拖到顶部横带 = 降到周；要换一周，拖着任务停在「上一周 / 下一周」按钮上，翻过去再放。过去的日子不收未完成项（放进去会立刻变逾期）；逾期项留在原来的日子上。
+          只拖不勾：拖到另一天 = 改期，拖到顶部横带 = 放入本周；要换一周，拖着任务停在「上一周 / 下一周」按钮上，翻过去再放。过去的日子不收未完成项（放进去会立刻变逾期）；逾期项留在原来的日子上。
         </p>
       </div>
     </DndLayer>

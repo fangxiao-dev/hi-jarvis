@@ -50,7 +50,7 @@ const isTrashPath = (p: string) => {
 export const TrashedSchema = z.strictObject({
   from: z.string().refine(isTaskPath, { message: '应为 tasks/ 下的 .md 相对路径' }),
   trash: z.string().refine(isTrashPath, { message: '应为 _trash/<文件名>.md' }),
-  status: z.enum(['inbox', 'todo', 'doing', 'blocked', 'done']), // 除 dropped 以外的 TASK_STATUSES
+  status: z.enum(['todo', 'doing', 'blocked', 'done']), // 除 dropped 以外的 TASK_STATUSES
 })
 export type Trashed = z.output<typeof TrashedSchema>
 

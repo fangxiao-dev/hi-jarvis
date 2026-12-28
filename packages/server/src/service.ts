@@ -7,9 +7,12 @@ import {
   mutateItemSchemaFor,
   parseEntityFile,
   planRenumber,
+  legacyStatus,
+  migrateWorkspace,
   rankGapTooSmall,
   revOfRaw,
   serializeEntity,
+  todayString,
   validateNewEntity,
   validatePatch,
   wouldCycle,
@@ -52,8 +55,20 @@ const DIR_OF: Record<EntityKind, string> = { task: 'tasks', event: 'events', thr
 const writeFailed = (id: string, detail: string): MutateResult => ({ id, ok: false, reason: 'write_failed', detail })
 const bad = (message: string, issues: string[]): HttpResult => ({ status: 400, body: { error: 'invalid_request', message, issues } })
 
-function slugify(title: string): string {
+/**
+ * 标题会进文件名（tasks/<id>--<slug>.md）。标题支持行内 Markdown（**粗体** / `代码` / 反斜杠转义），所以先把标记剥掉再做 slug：
+ * 星号在 Windows 文件名里非法，反引号合法但很难看。（后面 [^\p{L}\p{N}]+ → "-" 本来也会把它们换掉——这里显式剥掉，
+ * 是为了让「文件名里不出现标记字符」是写明白的规则，而不是正则的副作用；也让 `\*` 这种转义不留下孤零零的 `-`。）
+ */
+export function stripInlineMarks(title: string): string {
   return title
+    .replace(/\u200b/g, '')
+    .replace(/\\([*`\\])/g, '$1')
+    .replace(/[*`]/g, '')
+}
+
+export function slugify(title: string): string {
+  return stripInlineMarks(title)
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
@@ -232,7 +247,7 @@ export class Service {
           const body: PutWorkspaceResult = { ok: false, reason: 'stale', currentRev: cur.rev, current: cur.config }
           return { status: 200, body }
         }
-        const content = serializeWorkspace(config)
+        const content = serializeWorkspace(migrateWorkspace(config)) // 旧形状的配置被 PUT 进来也迁成当前形状再落盘（ADR-0013）
         try {
           await this.io.commit(WORKSPACE_FILE, cur.raw, content)
         } catch (e) {
@@ -380,7 +395,7 @@ export class Service {
    * 写入顺序见 planRenumber：任何前缀都保序，所以遇到第一个失败（stale / write_failed）就**停**——已写的保留、没写的不动，
    * 全组顺序始终与重编号前一致，不需要也不做回滚。下一次往该组写 rank 时会再次检测并从剩下的继续。
    *
-   * 并列（间隔恰好为 0）只在「这个任务这次**显式写了 rank**」时才算耗尽：新建时不给 rank（默认 0，inbox 里一堆 0 很正常）、
+   * 并列（间隔恰好为 0）只在「这个任务这次**显式写了 rank**」时才算耗尽：新建时不给 rank（默认 0，do_on 为空的一堆 0 很正常）、
    * 或只改 do_on，都不该引发整组改写。间隔 > 0 但小于阈值则一律触发。
    */
   private async renumberIfNeeded(touched: { id: string; explicitRank: boolean }[], total: ChangeSet): Promise<RenumberReport[]> {
@@ -426,7 +441,7 @@ export class Service {
    * 改字段。必须在 `id:<id>` 队列里调用。rev=null 是服务端自己的写（孤儿清理），跳过 rev 比对。
    * 比对的是**磁盘此刻**的 hash，不是索引里的：客户端过期和外部刚改过都落在这里。
    */
-  private async updateLocked(id: string, rev: string | null, patch: Record<string, unknown>, guard?: (e: AnyEntity) => boolean): Promise<Outcome> {
+  private async updateLocked(id: string, rev: string | null, patch: Record<string, unknown>, guard?: (e: AnyEntity) => boolean, preserveDoneOn = false): Promise<Outcome> {
     const fail = (detail: string): Outcome => ({ result: writeFailed(id, detail), cs: emptyChange() })
     const row = this.idx.db.visibleRow(id)
     if (!row) return fail('实体已不存在，或 id 现在有重复')
@@ -452,7 +467,20 @@ export class Service {
 
     let out: string
     try {
-      out = serializeEntity(row.kind, { ...cur, ...patch }, raw)
+      const next = { ...cur, ...patch } as Record<string, unknown>
+      // done_on 是完成动作的事实，不接受普通 patch 悄悄改写它。
+      if (row.kind === 'task') {
+        const doneOn = (cur as { done_on?: string }).done_on
+        if (doneOn === undefined) delete next.done_on
+        else next.done_on = doneOn
+      }
+      if (row.kind === 'task' && !preserveDoneOn && patch.status !== undefined) {
+        const previous = (cur as { status: string }).status
+        const nextStatus = legacyStatus(patch.status) // 旧写入方的 'inbox' 落盘是 todo，done_on 的转移也要按 todo 算
+        if (previous !== 'done' && nextStatus === 'done') next.done_on = todayString()
+        else if (previous === 'done' && ['todo', 'doing', 'blocked'].includes(String(nextStatus))) delete next.done_on
+      }
+      out = serializeEntity(row.kind, next, raw)
     } catch (e) {
       return fail(`改动无法落盘：${errMsg(e)}`)
     }
@@ -493,7 +521,7 @@ export class Service {
    */
   private dropTask(id: string, rev: string): Promise<Outcome> {
     return this.queue.run(`id:${id}`, async (): Promise<Outcome> => {
-      const first = await this.updateLocked(id, rev, { status: 'dropped' })
+      const first = await this.updateLocked(id, rev, { status: 'dropped' }, undefined, true)
       if (!first.result.ok) return first
       const row = this.idx.db.visibleRow(id)
       if (!row) return first // 第一步之后文件又被外部拿走了：已经不在 tasks/ 里，目的达到
@@ -540,7 +568,7 @@ export class Service {
       } catch (e) {
         return fail(`移回 ${t.from} 失败，文件仍在 ${t.trash}：${errMsg(e)}`)
       }
-      const second = await this.updateLocked(id, diskRev, { status: t.status })
+      const second = await this.updateLocked(id, diskRev, { status: t.status }, undefined, true)
       mergeChange(cs, second.cs)
       if (!second.result.ok) return { result: writeFailed(id, `文件已移回 ${t.from}，但 status 没能改回 ${t.status}（仍是 dropped）：${JSON.stringify(second.result)}`), cs }
       return { result: second.result, cs }

@@ -47,6 +47,31 @@ export function weekStart(w: string): string {
 export function weekEnd(w: string): string {
   return addDays(weekStart(w), 6)
 }
-export function todayString(now = new Date()): string {
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+/**
+ * 周型 do_on 的**人话**：'2026-W51' → '12/14–12/20'（周一到周日，ISO 周）。
+ * 界面上不出现 W 编号——没人关心这是第几周，关心的是哪几天（docs/ux-backlog.md「ISO 周记法」）。
+ * 只改显示：do_on 里存的仍然是 '2026-W51'（ADR-0001）。
+ * 跨年不带年份：'2026-W53' → '12/28–01/03'（月份回绕本身就说明了跨年）。认不得的输入原样返回，不抛错。
+ */
+export function fmtWeekRange(w: string): string {
+  if (!/^\d{4}-W\d{2}$/.test(w)) return w
+  const start = weekStart(w)
+  const end = addDays(start, 6)
+  return `${md(start)}–${md(end)}`
 }
+/** 同上，但把「本周 / 下周」说出来：本周 → '本周 12/14–12/20'，下周 → '下周 12/21–12/27'，其余只有范围。 */
+export function fmtWeekRangeRel(w: string, thisWk: string): string {
+  const r = fmtWeekRange(w)
+  if (w === thisWk) return `本周 ${r}`
+  if (w === isoWeekOf(addDays(weekStart(thisWk), 7))) return `下周 ${r}`
+  return r
+}
+/** 下周一（严格晚于 s 的第一个周一；今天就是周一 → 7 天后）。 */
+export function nextMonday(s: string): string {
+  return addDays(s, 7 - dowMon0(s))
+}
+/** s 所在那周的周五（可能已经过去）。 */
+export function fridayOfWeek(s: string): string {
+  return addDays(s, 4 - dowMon0(s))
+}
+export { todayString } from '@itinerary/schema/browser'

@@ -10,9 +10,10 @@ export function ErrorsBadge() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="xs" className="h-6 gap-1 border-warn/40 text-warn">
+        <Button variant="outline" size="xs" className="h-6 gap-1 border-warn/40 text-warn max-[900px]:h-8" aria-label={`${errors.length} 个文件有问题`}>
           <TriangleAlert />
-          {errors.length} 个文件有问题
+          {errors.length}
+          <span className="max-sm:hidden"> 个文件有问题</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 gap-1.5">

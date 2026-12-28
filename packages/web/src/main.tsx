@@ -4,14 +4,17 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
 import { Toaster } from '@/components/ui/sonner'
+import { TOAST_MS } from '@/lib/toastTiming'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { adapter } from '@/data'
 import { FIXTURE_TODAY } from '@/data/fixtures'
 import { mockControl } from '@/data/mockAdapter'
 import { bindQueryClient } from '@/data/sync'
 import { setToday } from '@/lib/clock'
+import { initTheme } from '@/lib/theme'
 import { initDensity } from '@/lib/tokens'
 
+initTheme()
 initDensity()
 
 // mock 的 fixture 日期锚定在 FIXTURE_TODAY；?today=YYYY-MM-DD 可覆盖；真 adapter 用系统日期。
@@ -32,7 +35,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={300}>
         <App />
-        <Toaster position="bottom-center" />
+        <Toaster position="bottom-center" duration={TOAST_MS} />
       </TooltipProvider>
     </QueryClientProvider>
   </StrictMode>,

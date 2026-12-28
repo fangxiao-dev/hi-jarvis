@@ -35,7 +35,7 @@
 ```
 
 - `rev` 与实体字段**平铺在同一层**（不是 `{ entity, rev }` 嵌套）。`workspace` 才是嵌套的 `{config, rev}`。
-- 缺省字段取默认：`status:"inbox"`、`do_on/due/thread/parent/end_date/canvas: null`、`rank: 0`、`links: []`、`notes: ""`、`state:"active"`。
+- 缺省字段取默认：`status:"todo"`（旧文件 / 旧写入方的 `status: inbox` 读成 `todo`，ADR-0013；落盘要等这个任务下一次被写入）、`do_on/due/thread/parent/end_date/canvas: null`、`rank: 0`、`links: []`、`notes: ""`、`state:"active"`。
   task 的 `notes` 是 frontmatter 之下的 Markdown 正文；event / thread **没有** `notes`（正文原样留在文件里，不进实体）。
 - 顺序：行按文件 `path` 升序（`ORDER BY path`）进入各数组；`errors` 按 `path` 的 `localeCompare` 排序。
 - 每次请求现读 `workspace.json`（不走缓存），其余来自索引。
@@ -102,7 +102,7 @@ restore 的失败形态（全是逐项结果，整批其余项照常）：
 
 **restore 不会把被 drop 清掉 `parent` 的子项重新挂回去**（drop 时服务端把它们的 `parent` 置空，那是独立的写入）。客户端要还原就得自己对那些子项再发 patch（子项 id 在 drop 的事件 `changed` 里）。
 
-**逐字节还原的前提**：被 drop 的文件当时是 canonical，且有显式的 `status` 行。非 canonical 文件在 drop 那一步已被规范化（结果带 `normalized`），回不到原字节；没有 `status` 行（默认 inbox）的文件回来后会多一行 `status: inbox`。
+**逐字节还原的前提**：被 drop 的文件当时是 canonical，且有显式的 `status` 行。非 canonical 文件在 drop 那一步已被规范化（结果带 `normalized`），回不到原字节；没有 `status` 行（默认 todo）的文件回来后会多一行 `status: todo`；原本写着 `status: inbox` 的旧文件回来后写的是 `status: todo`。
 
 特例：patch 后字节与原文完全相同 → `ok:true`、`newRev` 为当前 rev，**不写盘、不备份、不发事件**（stale 检查仍在它之前）。
 
@@ -196,7 +196,9 @@ data: {"changed":[{"id":"t1","rev":"88aa…8899"}],"removed":[]}
 
 `GET` → `200 { config, rev }`，与 `snapshot.workspace` 同构（样例 [`workspace-get-response.json`](./workspace-get-response.json)）。
 没有 `workspace.json` → 默认布局 + 空串 sha256 作 rev（所以 `PUT` 可以直接创建文件）；文件坏 → 默认布局 + 坏文件的 rev（此时 `GET` **不报**错，错误只在 `snapshot.errors` 里）。
-默认布局（`DEFAULT_WORKSPACE`）：`breakpoint 1180`，`spans {main:58, side:42}`，main 列 `TodayList`（`groupBy:"thread"`），side 列 `WeekList` / `Inbox` / `Someday`。
+**读时迁移（ADR-0013）**：旧文件里的 `Inbox` + `Someday` 两张卡在读的时候合成一张 `Inbox`（只有 `Someday` 则改名成 `Inbox`；`migrateWorkspace`；ADR-0014 起读和写都会把没有 widget 的空栏整列拿掉 `compactColumns`）。`rev` 仍是**磁盘原文**的 sha；磁盘文件要等下一次 `PUT` 才会被重写成新形状。
+默认布局（`DEFAULT_WORKSPACE`）：`breakpoint 1280`，`spans {main:44, side:28, rail:28}`，main 列 `TodayList`（`groupBy:"thread"`）/ `WeekList`，side 列 `Inbox`（收件箱与待定已合并，ADR-0013），rail 列 `Overdue`（`groupBy:"thread"`）。
+rail 列带两个**可选**的列属性：`sticky:true`（宽屏钉在视口里、内容太高时自己滚）和 `stackOrder:-1`（窄屏拉直成一列时排最前，逾期仍在今日待办上方）。缺省 = 旧行为；没有 `Overdue` widget 的老配置里，逾期仍内联画在 `TodayList` 上方，不会丢。
 
 `PUT` 请求 `{ config, rev }`（strict，样例 [`workspace-put-request.json`](./workspace-put-request.json)）：
 

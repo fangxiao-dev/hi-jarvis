@@ -38,6 +38,7 @@
  */
 import { validateNewEntity } from '@itinerary/schema/browser'
 import { toast } from 'sonner'
+import { FAIL_TOAST_MS, TOAST_MS } from '@/lib/toastTiming'
 import { adapter } from './index'
 import { AdapterError } from './adapter'
 import { counts, useFeedback, type CommitRecord, type ItemRecord, type RecordKind } from './feedbackStore'
@@ -46,6 +47,7 @@ import { fetchSnapshot, markMutationSettled, rememberMutation, requestResync } f
 import { STALE_KEEP, STALE_OVERWRITE, failToastId, staleToastCopy, staleToastId } from './staleCopy'
 import { describePatch, describeWorkspace, normalizedShort, NORMALIZED_DETAIL } from '@/domain/describe'
 import type { Entity, EntityKind, MutateItem, MutateResult, Patch, RenumberReport, Task, Trashed, WorkspaceConfig } from '@/domain/types'
+import { plainTitle } from '@/lib/inlineMd'
 
 export type CommitItemInput =
   | { op?: 'update'; id: string; patch: Patch; /** 显式指定乐观锁的 rev（撤销/覆盖用）。默认取 recs 里当前持有的那版。 */ baseRev?: string; /** 仅撤销用：把旧 rank / do_on 原值写回，服务端不做并列检测、不重编号（契约 §3.1 撤销例外）。普通写入绝不能带。 */ noRenumber?: boolean }
@@ -62,6 +64,10 @@ export interface CommitInput {
   items: CommitItemInput[]
   /** 默认 true（但含 event / thread 新建的批次不可撤销）。撤销本身不可撤销（没有 redo）。 */
   undoable?: boolean
+  /** 成功时不弹 toast（拖栏宽这类连续的界面偏好，每次松手弹一条是噪音）。失败 / stale 照常报，一条都不吞。 */
+  silent?: boolean
+  /** 一次动作动了很多条（整组拖动）：成功时只弹一条 toast（label + 撤销），不开批量抽屉。失败照常开抽屉、逐项列出。 */
+  compact?: boolean
   /** 强制用抽屉展示（例如「连带子项一起完成」哪怕只有 2 条也想列出来） */
   forceDrawer?: boolean
   kind?: RecordKind
@@ -70,7 +76,6 @@ export interface CommitInput {
 }
 
 const DRAWER_THRESHOLD = 3
-const TOAST_MS = 7000
 const KIND_LABEL = { task: '任务', event: '事件', thread: '主题' } as const
 
 let idSeq = 0
@@ -103,6 +108,9 @@ const errText = (e: unknown) => {
   return e instanceof Error ? e.message : String(e)
 }
 
+/** 撤销「这个字段原来根本没有」（主题第一次被排序时的 rank）：JSON 会丢掉 undefined，空 patch 会被服务端拒；null = 删掉这个字段（只有 thread.rank 接受）。 */
+const absentToNull = (before: Patch): Patch => Object.fromEntries(Object.entries(before).map(([k, v]) => [k, v === undefined ? null : v])) as Patch
+
 export function commit(input: CommitInput): Promise<CommitRecord | null> {
   const view = getDisplayedView()
   const ws = getDisplayedWorkspace()
@@ -134,14 +142,14 @@ export function commit(input: CommitInput): Promise<CommitRecord | null> {
       // 发出去之前先过同一份 schema：不合法的东西不该先在 UI 上出现一下再回滚
       const v = validateNewEntity(c.kind, c.entity as unknown as Record<string, unknown>)
       if (!v.ok) {
-        toast.error(`新建${KIND_LABEL[c.kind]}失败：数据不合法`, { description: v.issues.join('\n'), classNames: { description: 'whitespace-pre-line' } })
+        toast.error(`新建${KIND_LABEL[c.kind]}失败：数据不合法`, { description: v.issues.join('\n'), duration: FAIL_TOAST_MS, classNames: { description: 'whitespace-pre-line' } })
         return Promise.resolve(null)
       }
       const entity = v.entity as unknown as Entity
       items.push({
         id: entity.id,
         op: 'create',
-        title: entity.title,
+        title: plainTitle(entity.title),
         patch: {},
         before: {},
         entity,
@@ -157,13 +165,13 @@ export function commit(input: CommitInput): Promise<CommitRecord | null> {
       items.push({
         id: r.id,
         op: 'restore',
-        title: r.entity.title,
+        title: plainTitle(r.entity.title),
         patch: {},
         before: {},
         entity: { ...structuredClone(r.entity), status: r.trashed.status },
         entityKind: 'task',
         trashed: r.trashed,
-        diff: ['恢复（文件从 _trash/ 移回原位）'],
+        diff: ['恢复到原位'],
         state: 'pending',
         baseRev: r.baseRev,
       })
@@ -178,7 +186,7 @@ export function commit(input: CommitInput): Promise<CommitRecord | null> {
       items.push({
         id: d.id,
         op: 'discard',
-        title: ent.title,
+        title: plainTitle(ent.title),
         patch: {},
         before: {},
         diff: ['撤销新建（文件删除，原文先备份）'],
@@ -192,14 +200,14 @@ export function commit(input: CommitInput): Promise<CommitRecord | null> {
       items.push({
         id: d.id,
         op: 'drop',
-        title: ent.title,
+        title: plainTitle(ent.title),
         patch: {},
         before: {},
         entity: structuredClone(ent as Task),
         entityKind: 'task',
         // 服务端会把子项的 parent 置空（那不出现在 results 里，restore 也不挂回去）——现在记下来，撤销时补发 patch
         orphans: view.tasks.filter((x) => x.parent === d.id).map((x) => ({ id: x.id, parent: d.id })),
-        diff: ['删除（status → dropped，文件移入 _trash/）'],
+        diff: ['删除（可撤销）'],
         state: 'pending',
         baseRev: (d as { baseRev?: string }).baseRev,
       })
@@ -219,7 +227,7 @@ export function commit(input: CommitInput): Promise<CommitRecord | null> {
     items.push({
       id: u.id,
       op: 'update',
-      title: ent.title,
+      title: plainTitle(ent.title),
       patch,
       before,
       diff: describePatch(view, ent, patch),
@@ -250,7 +258,7 @@ export function commit(input: CommitInput): Promise<CommitRecord | null> {
   useFeedback.getState().addRecord(record)
   // 乐观：UI 立刻按新值显示
   useSync.getState().addPending({ mutationId: record.id, items: items.map(pendingOf) })
-  if (kind !== 'undo' && (items.length >= DRAWER_THRESHOLD || input.forceDrawer)) useFeedback.getState().openDrawer(record.id)
+  if (kind !== 'undo' && !input.compact && (items.length >= DRAWER_THRESHOLD || input.forceDrawer)) useFeedback.getState().openDrawer(record.id)
 
   // 同步登记在途序列（必须在第一个 await 之前）
   const ids = [...new Set(items.map((i) => i.id))]
@@ -286,7 +294,7 @@ async function reconcileRenumber(reports: RenumberReport[]): Promise<Map<string,
     }
     if (!rep.complete) {
       console.warn('[commit] 服务端重编号只完成了一部分，按快照为准', rep.doOn, rep.notAttempted)
-      toast.warning('同一天的任务重新编号只完成了一部分', { description: '已写入的保留，顺序没有乱；已重新同步。' })
+      toast.warning('同一天的任务重新编号只完成了一部分', { description: '已写入的保留，顺序没有乱；已重新同步。', duration: FAIL_TOAST_MS })
     }
   }
   const p: Promise<void> = fetchSnapshot().then(
@@ -410,18 +418,19 @@ function announce(r: CommitRecord, input: CommitInput) {
     if (r.undoOf && fb.drawerId === r.undoOf) return
     const normalizedDesc = normalized.length ? normalized.join('\n') + '\n' + NORMALIZED_DETAIL : undefined
     const opts = { description: normalizedDesc, classNames: { description: 'whitespace-pre-line' } }
-    if (bad === 0) toast.success(`已撤销 ${ok} 条${r.label ? ' · ' + r.label : ''}`, opts)
-    else toast.warning(`撤销：${ok} 成功 · ${bad} 失败（在别处被改过或写入失败）`, opts)
+    if (bad === 0) toast.success(`已撤销 ${ok} 条${r.label ? ' · ' + r.label : ''}`, { ...opts, duration: TOAST_MS })
+    else toast.warning(`撤销：${ok} 成功 · ${bad} 失败（在别处被改过或写入失败）`, { ...opts, duration: FAIL_TOAST_MS })
     return
   }
 
   if (bad === 0) {
-    if (total >= DRAWER_THRESHOLD || input.forceDrawer) return // 抽屉已开，里面有「全部撤销」和逐项的规范化提示
-    const lines = (r.label ? [r.label] : []).concat(r.items.map((i) => `${i.title} · ${i.diff.join(' · ')}`))
+    if (input.silent) return
+    if (!input.compact && (total >= DRAWER_THRESHOLD || input.forceDrawer)) return // 抽屉已开，里面有「全部撤销」和逐项的规范化提示
+    const lines = (r.label ? [r.label] : []).concat(input.compact ? [] : r.items.map((i) => `${i.title} · ${i.diff.join(' · ')}`))
     if (normalized.length) lines.push(...normalized.map((n) => `⚠ ${n}`), NORMALIZED_DETAIL)
     toast(lines[0], {
       description: lines.slice(1).join('\n') || undefined,
-      duration: normalized.length ? TOAST_MS * 2 : TOAST_MS,
+      duration: TOAST_MS,
       classNames: { description: 'whitespace-pre-line' },
       action: r.undoable ? { label: '撤销', onClick: () => void undoRecord(r.id) } : undefined,
     })
@@ -439,7 +448,7 @@ function announce(r: CommitRecord, input: CommitInput) {
     // 标题要取**磁盘上现在的**（settle 已把服务端给的当前内容并入 recs），不是发请求时手里的旧标题——
     // 否则 toast 写旧名字、列表已经是新名字，对不上。
     const now = (useSync.getState().recs.get(it.id)?.data as { title?: string } | undefined)?.title ?? it.title
-    const copy = staleToastCopy(now, it.diff)
+    const copy = staleToastCopy(plainTitle(now), it.diff)
     toast.error(copy.title, {
       id: staleToastId(it.id), // 同一条连续冲突：替换而不是叠一摞
       description: copy.description,
@@ -501,7 +510,7 @@ export async function undoRecord(recordId: string) {
   const sendable: ItemRecord[] = []
   for (const t of targets) {
     if (t.op === 'drop' && (!t.trashed || !t.newRev || !t.entity)) {
-      noTrashed.set(t.id, '没有保存到服务端交回的 trashed（只给一次），无法自动撤销——请去 vault 的 _trash/ 里手动找回')
+      noTrashed.set(t.id, '没有拿到服务端交回的回收凭据（只给一次），无法自动撤销——请去 vault 的 _trash/ 里手动找回')
     } else sendable.push(t)
   }
 
@@ -538,7 +547,7 @@ export async function undoRecord(recordId: string) {
               return [{ op: 'workspace', config: i.before.config as WorkspaceConfig, baseRev: lockRev(i) }]
             default:
               // 写回 rank / do_on 的撤销项带 noRenumber：原值逐字写回，不触发重编号
-              return [{ id: i.id, patch: i.before, baseRev: lockRev(i), ...('rank' in i.before || 'do_on' in i.before ? { noRenumber: true } : {}) }]
+              return [{ id: i.id, patch: absentToNull(i.before), baseRev: lockRev(i), ...('rank' in i.before || 'do_on' in i.before ? { noRenumber: true } : {}) }]
           }
         }),
       })

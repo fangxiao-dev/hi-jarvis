@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工作台 · 样张 D</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+[hidden]{display:none!important}
+ul{list-style:none;margin:0;padding:0}
+h1,h2,h3,h4,p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none;cursor:pointer}
+:root{
+ --bg:#EFEFEC;--card:#F8F8F6;--task:#FDFDFC;--ink:#1D1D1F;--ink2:#515156;--ink3:#7C7C82;
+ --hair:rgba(0,0,0,.08);--acc:#0066CC;--accbg:rgba(0,102,204,.08);
+ --sans:"Segoe UI","Microsoft YaHei","微软雅黑",system-ui,-apple-system,sans-serif;
+ --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.2,.8,.2,1)}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh}
+body.dragging,body.dragging *{cursor:grabbing!important}
+/* ---------- nav ---------- */
+.nav{position:sticky;top:0;z-index:10;height:52px;display:flex;align-items:center;gap:24px;padding:0 40px;
+ background:rgba(239,239,236,.78);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--hair)}
+.brand{font-weight:600;font-size:15px;letter-spacing:.02em;white-space:nowrap}
+.conn{display:flex;align-items:center}
+.conn i{width:5px;height:5px;border-radius:50%;background:#34C759;opacity:.55}
+.tabs{display:flex;gap:2px;margin:0 auto;padding:2px;border-radius:9px;background:rgba(0,0,0,.05)}
+.tabs a{padding:4px 18px;border-radius:7px;color:var(--ink2);font-size:13px;white-space:nowrap}
+.tabs a.on{background:#FBFBFA;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.04)}
+.cmd{display:flex;align-items:center;gap:10px;color:var(--ink2);font-size:13px;white-space:nowrap}
+.cmd kbd{font:500 11px var(--sans);color:var(--ink2);padding:1px 7px;border-radius:5px;background:rgba(0,0,0,.05)}
+/* ---------- layout 28 / 44 / 28 ---------- */
+.cols{display:grid;grid-template-columns:28fr 44fr 28fr;column-gap:20px;padding:28px 40px 56px;align-items:start;
+ transition:grid-template-columns .55s var(--ease),column-gap .55s var(--ease)}
+.cols.nt,.cols.nt *{transition:none!important}
+.col{min-width:0}
+.side-in{min-width:260px;display:flex;flex-direction:column;gap:20px}
+.side{transition:opacity .3s ease}
+.m-in{width:100%;max-width:680px;margin:0 auto;display:flex;flex-direction:column}
+.cols.focus{grid-template-columns:0fr 1fr 0fr;column-gap:0}
+.cols.focus .side{opacity:0;overflow:hidden;pointer-events:none;max-height:0;transition:opacity .3s ease,max-height 0s .55s}
+/* collapsible rows (pills in / week out) */
+.fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .5s var(--ease),opacity .35s ease,margin .5s var(--ease)}
+.fold>.fin{min-height:0}
+.cols.focus .fold.out{grid-template-rows:0fr;opacity:0;margin-top:-20px;pointer-events:none}
+.cols.focus .fold.out>.fin{overflow:hidden}
+.fold.in-pill{grid-template-rows:0fr;opacity:0;pointer-events:none}
+.cols.focus .fold.in-pill{grid-template-rows:1fr;opacity:1;pointer-events:auto;margin-bottom:16px}
+.fold.in-pill>.fin{overflow:hidden}
+.pills{display:flex;justify-content:center;gap:8px}
+.pill{border:0;border-radius:999px;padding:3px 13px;background:rgba(0,0,0,.055);color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill:hover{background:rgba(0,0,0,.09);color:var(--ink2)}
+.wk{margin-top:20px}
+/* ---------- cards ---------- */
+.card{background:var(--card);border-radius:18px;padding:24px 22px 22px;min-width:0;
+ box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 28px -12px rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.05);transition:box-shadow .2s}
+body.dragging [data-drop]{box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 28px -12px rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.1)}
+body.dragging [data-drop].over{box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px -12px rgba(0,102,204,.28),0 0 0 1.5px rgba(0,102,204,.45)}
+.hd{display:flex;align-items:center;gap:10px}
+.hd h2{font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.hd .meta{color:var(--ink3);font-size:13px}
+.hd .cnt{margin-left:auto;font-weight:300;font-size:22px;line-height:1;color:var(--ink3);font-variant-numeric:tabular-nums}
+.sub{color:var(--ink2);font-size:13px;margin-top:6px}
+/* center = hero */
+.today{padding:34px 34px 32px}
+.today .hd{align-items:baseline}
+.today .hd h2{font-size:42px;font-weight:700;letter-spacing:-.035em;line-height:1.05}
+.today .hd .meta{font-size:15px;color:var(--ink2)}
+.today .hd .cnt{font-size:42px;font-weight:200;color:var(--ink3)}
+.today .fbtn{align-self:center}
+.fbtn{position:relative;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--ink3);display:grid;place-items:center;flex:none}
+.fbtn:hover{background:rgba(0,0,0,.06);color:var(--ink)}
+.fbtn:focus-visible{outline:2px solid var(--acc)}
+.fbtn svg{display:block}
+.fbtn .ic2{display:none}
+.cols.focus .fbtn .ic1{display:none}.cols.focus .fbtn .ic2{display:block}
+.fbtn::after{content:attr(data-tip);position:absolute;right:0;top:36px;white-space:nowrap;background:rgba(29,29,31,.92);color:#fff;font-size:12px;padding:3px 9px;border-radius:7px;opacity:0;pointer-events:none;transform:translateY(-3px);transition:opacity .15s,transform .15s;z-index:20}
+.fbtn:hover::after{opacity:1;transform:none;transition-delay:.35s}
+/* ---------- task micro-cards ---------- */
+.list{margin-top:14px}
+.list:empty{margin-top:0}
+.task{list-style:none;position:relative;margin-bottom:8px;touch-action:none;user-select:none;-webkit-user-select:none;
+ transition:height .45s var(--spring),margin .45s var(--spring)}
+.task>.in{position:relative;padding:12px 14px 12px 24px;background:var(--task);border:1px solid rgba(0,0,0,.06);border-radius:12px;
+ box-shadow:0 1px 2px rgba(0,0,0,.04);cursor:grab;transition:transform .2s var(--spring),box-shadow .2s}
+.task:hover>.in{transform:translateY(-1px);box-shadow:0 10px 22px -10px rgba(0,0,0,.2),0 1px 3px rgba(0,0,0,.06)}
+.task.nodrag>.in{cursor:default}
+.grip{position:absolute;left:7px;top:50%;margin-top:-8px;width:10px;height:16px;opacity:0;transition:opacity .15s;color:var(--ink3)}
+.task:hover .grip,.ghost .grip{opacity:1}
+.nodrag .grip{display:none}
+.ttl{font-size:14px;font-weight:500;line-height:1.45;overflow-wrap:anywhere}
+.th{margin-top:3px;font-size:12px;color:var(--ink3)}
+.today .task>.in{padding:16px 18px 16px 28px;border-radius:14px}
+.today .grip{left:9px}
+.today .ttl{font-size:16px}
+.today .th{font-size:12.5px;margin-top:4px}
+.new>.in{animation:pop .5s var(--spring)}
+@keyframes pop{0%{transform:scale(.94);opacity:.3}100%{transform:none;opacity:1}}
+.task.home,.task.slot{overflow:hidden;border-radius:12px;background:var(--accbg);box-shadow:inset 0 0 0 1px rgba(0,102,204,.25)}
+.task.home>.in{visibility:hidden}
+.ghost{position:fixed;z-index:1000;margin:0!important;pointer-events:none;scale:1;rotate:0deg;transition:scale .22s var(--spring),rotate .18s ease-out;will-change:left,top}
+.ghost>.in{background:#fff;cursor:grabbing;transform:none!important;box-shadow:0 26px 46px -12px rgba(0,0,0,.3),0 8px 16px -4px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.08)}
+.m{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.age{font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.claim{border:0;background:var(--accbg);color:var(--acc);border-radius:999px;padding:3px 13px;font-size:12.5px;font-weight:500;white-space:nowrap;transition:background .15s,color .15s}
+.claim:hover{background:var(--acc);color:#fff}
+.claim:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* ---------- empty / zones ---------- */
+.zone{margin-top:14px;padding:22px 16px;border:1px dashed rgba(0,0,0,.18);border-radius:12px;text-align:center;transition:opacity .2s}
+.zone.s{padding:14px}
+.zone .drop{color:var(--ink2);font-size:12.5px}
+.over .zone{opacity:.35}
+.empty-t{margin-top:18px}
+.empty-t .e1{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.empty-t .e2{color:var(--ink2);margin-top:4px;font-size:13.5px}
+.sugg{margin-top:20px}
+.sugg h4{font-size:12px;font-weight:600;color:var(--ink2);letter-spacing:.04em;margin-bottom:10px}
+.sugg .task:hover>.in{transform:none;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.sugg .in{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 16px}
+.sugg .sx{flex:1;min-width:0}
+.over .sugg{opacity:.4}
+.week7{display:flex;align-items:center;gap:4px;margin-top:12px;flex-wrap:wrap}
+.week7 i{font-style:normal;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.week7 i.me{background:var(--ink);color:#fff;font-weight:600}
+.week7 .past{font-size:12px;color:var(--ink3);margin-right:8px;white-space:nowrap}
+.qa{display:block;width:100%;margin-top:6px;padding:10px 4px 2px;border:0;border-top:1px solid var(--hair);background:transparent;outline:0;font-size:13px;color:var(--ink)}
+.qa::placeholder{color:var(--acc);opacity:1}
+.qa:focus::placeholder{color:var(--ink3)}
+/* ---------- overdue ---------- */
+.od .hd .cnt{color:var(--ink);font-weight:600}
+.od .lead{font-size:14.5px;font-weight:600;margin-top:12px;letter-spacing:-.005em}
+.od .rule{margin-top:10px;padding:9px 13px;border-radius:10px;background:var(--accbg);color:var(--acc);font-size:13px;font-weight:600}
+.grp{margin-top:18px}
+.grp h4{display:flex;align-items:baseline;gap:8px;font-size:12px;font-weight:600;color:var(--ink2);letter-spacing:.04em;padding-bottom:8px}
+.grp h4 b{font-weight:400}
+.grp .list{margin-top:0}
+.reward{display:none;text-align:center;padding:64px 0 48px}
+.reward h3{font-size:26px;font-weight:600;letter-spacing:-.02em;margin-top:18px}
+.reward p{color:var(--ink2);margin-top:6px}
+.is-clear .od-body,.is-clear .od .lead{display:none}
+.is-clear .reward{display:block}
+/* ---------- narrow: single column ---------- */
+@media (max-width:1100px){
+ .cols{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:16px 16px 40px;max-width:760px;margin:0 auto}
+ .col,.side-in,.m-in,.fold,.fold>.fin{display:contents}
+ .today{order:1}.od{order:2}.week{order:3}.inbox{order:4}.pend{order:5}
+ .fold.in-pill,.fold.in-pill>.fin{display:none}
+ .cols.focus .fold.in-pill{display:block;order:0}
+ .cols.focus .fold.in-pill>.fin{display:block}
+ .cols.focus .od,.cols.focus .week,.cols.focus .inbox,.cols.focus .pend{display:none}
+ .nav{padding:0 24px}
+}
+@media (max-width:760px){
+ .nav{gap:12px;padding:8px 14px;height:auto;min-height:52px;flex-wrap:wrap}
+ .tabs{order:3;width:100%;margin:0;justify-content:center}
+ .tabs a{flex:1;text-align:center;padding:5px 8px}
+ .conn{margin-left:auto}
+ .cmd .cl{display:none}
+ .card{padding:20px 16px;border-radius:16px}
+ .today{padding:24px 16px}
+ .today .hd h2,.today .hd .cnt{font-size:34px}
+ .fbtn::after{display:none}
+}
+</style></head>
+<body>
+<header class="nav">
+ <span class="brand">日程台</span>
+ <span class="conn" title="已连接" aria-label="已连接"><i></i></span>
+ <nav class="tabs"><a class="on">工作台</a><a>挂历</a><a>全景</a></nav>
+ <span class="cmd"><span class="cl">指令</span><kbd>Ctrl K</kbd></span>
+</header>
+<main class="cols" id="cols">
+ <div class="col side l"><div class="side-in">
+  <section class="card inbox" data-drop="inbox">
+   <div class="hd"><h2>收件箱</h2><span class="cnt" id="inboxCnt">0</span></div>
+   <ul class="list" data-list="inbox" id="inboxList"></ul>
+   <input class="qa" id="qa" placeholder="+ 快速添加" autocomplete="off" aria-label="快速添加到收件箱">
+  </section>
+  <section class="card pend" data-drop="pend">
+   <div class="hd"><h2>待定</h2><span class="cnt" id="pendCnt">0</span></div>
+   <p class="sub" id="pendSub">没排期的任务都在这</p>
+   <ul class="list" data-list="pend" id="pendList"></ul>
+   <div class="zone s" id="pendZone"><p class="drop">拖到这里 = 放入待定</p></div>
+  </section>
+ </div></div>
+
+ <div class="col m"><div class="m-in">
+  <div class="fold in-pill"><div class="fin"><div class="pills">
+   <button class="pill" id="pillOd" type="button">逾期 7</button><button class="pill" id="pillIn" type="button">收件箱 6</button>
+  </div></div></div>
+  <section class="card today" data-drop="today">
+   <div class="hd"><h2>今日</h2><span class="meta">12/14 周一</span><span class="cnt" id="todayCnt">0</span>
+    <button class="fbtn" id="fbtn" type="button" data-tip="专注模式 (F)" aria-label="专注模式 (F)" aria-pressed="false">
+     <svg class="ic1" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
+     <svg class="ic2" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg>
+    </button>
+   </div>
+   <ul class="list" data-list="today" id="todayList"></ul>
+   <div id="todayEmpty">
+    <div class="empty-t"><p class="e1">今天还什么都没排</p><p class="e2" id="todayE2"></p></div>
+    <div class="sugg"><h4>从这里开始 · 各挑了几条</h4><ul id="suggList"></ul></div>
+    <div class="zone s"><p class="drop">也可以把任务拖到这里 = 认领</p></div>
+   </div>
+  </section>
+  <div class="fold out wk"><div class="fin">
+   <section class="card week" data-drop="week">
+    <div class="hd"><h2>本周</h2><span class="meta">12/14–12/20</span><span class="cnt" id="weekCnt">0</span></div>
+    <p class="sub" id="weekSub">认了这周，没定哪天</p>
+    <div class="week7" id="week7"></div>
+    <ul class="list" data-list="week" id="weekList"></ul>
+    <div class="zone s" id="weekZone"><p class="drop">拖到这里 = 本周认领</p></div>
+   </section>
+  </div></div>
+ </div></div>
+
+ <div class="col side r"><div class="side-in">
+  <aside class="card od">
+   <div class="hd"><h2>逾期</h2><span class="cnt" id="odCnt">7</span></div>
+   <p class="lead" id="odLead"></p>
+   <p class="rule">不会自动顺延 · 点「放今天」认领</p>
+   <div class="od-body" id="odBody"></div>
+   <div class="reward"><svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="#0066CC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="28" cy="28" r="21"/><path d="M19 29l7 7 12-14"/></svg><h3>账清了</h3><p>一笔旧账都没欠着。</p></div>
+  </aside>
+ </div></div>
+</main>
+<script>
+(function(){
+const OD0=[
+ {id:1,t:'琐事',x:'论文proposal'},
+ {id:2,t:'琐事',x:'居留卡材料整理'},
+ {id:3,t:'KaiSpan',x:'fix：任务委派可以取消、店长没有完成也不能被阻塞'},
+ {id:4,t:'KaiSpan',x:'feat：把门店屏蔽掉'},
+ {id:5,t:'KaiSpan',x:'feat：对账-工资/保险不参与对账'},
+ {id:6,t:'KaiSpan',x:'feat：统计-工资税+保险+员工成本 pdf + kasse csv'},
+ {id:7,t:'KaiSpan',x:'原型理解+同步github'}];
+const IN0=[
+ {id:11,t:'个人 AI 工作流',x:'do-review 写成手写状态机，脚本降载；记忆联动但只负责模型偏好而不是工作流'},
+ {id:12,t:'KaiSpan',x:'HR模块 staging 上线'},
+ {id:13,t:'未分类',x:'FSI pattern drill'},
+ {id:14,t:'个人 AI 工作流',x:'本地不用langchain的话是怎么使用 ai + tooluse 实现多步骤的'},
+ {id:15,t:'个人 AI 工作流',x:'`qa:document` 这种命令怎么实现的，document 是如何被脚本管理起来的、lint 的原理'},
+ {id:16,t:'KaiSpan',x:'MailerSend 配置好，测邮箱'}];
+const DAYS=[14,15,16,17,18,19,20];
+const GRIP='<svg class="grip" viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg>';
+let S={od:[],inbox:[],pend:[],today:[],week:[]},nowIdx=0,lastAdded=null,nextId=100;
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const cols=$('cols');
+
+function taskLi(o,list,mode){
+ const th=mode==='od'?`<div class="m"><span class="age">逾期 12 天</span><button class="claim" type="button" data-id="${o.id}" data-src="od">放今天</button></div>`:`<p class="th">${esc(o.t)}</p>`;
+ return `<li class="task${o.id===lastAdded?' new':''}" data-id="${o.id}" data-from="${list}"><div class="in">${GRIP}<p class="ttl">${esc(o.x)}</p>${th}</div></li>`;
+}
+function render(){
+ document.body.classList.toggle('is-clear',S.od.length===0);
+ $('odCnt').textContent=S.od.length;
+ $('odLead').textContent='逾期 '+S.od.length+' 条 · 最早卡了 12 天';
+ const g={};S.od.forEach(o=>(g[o.t]=g[o.t]||[]).push(o));
+ $('odBody').innerHTML=Object.keys(g).map(t=>`<section class="grp"><h4>${esc(t)}<b>${g[t].length}</b></h4><ul class="list" data-list="od">${g[t].map(o=>taskLi(o,'od','od')).join('')}</ul></section>`).join('');
+ for(const k of ['inbox','pend','today','week']) $(k+'List').innerHTML=S[k].map(o=>taskLi(o,k,'n')).join('');
+ $('inboxCnt').textContent=S.inbox.length;
+ $('pendCnt').textContent=S.pend.length;$('pendSub').hidden=S.pend.length>0;$('pendZone').hidden=S.pend.length>0;
+ $('weekCnt').textContent=S.week.length;$('weekSub').hidden=S.week.length>0;$('weekZone').hidden=S.week.length>0;
+ $('todayCnt').textContent=S.today.length;
+ $('todayEmpty').hidden=S.today.length>0;
+ $('todayE2').textContent=S.od.length?'右边的旧账不会自己过来。认领一条，它才会落在这里。':'旧账清空了，今天从零开始。想做什么，去收件箱挑。';
+ const sg=[...S.od.slice(0,2).map(o=>({o,src:'od'})),...S.inbox.filter(o=>o.x.length<40).slice(0,2).map(o=>({o,src:'inbox'}))];
+ $('suggList').innerHTML=sg.map(({o,src})=>`<li class="task nodrag"><div class="in"><div class="sx"><p class="ttl">${esc(o.x)}</p><p class="th">${src==='od'?'逾期 12 天':'收件箱'} · ${esc(o.t)}</p></div><button class="claim" type="button" data-id="${o.id}" data-src="${src}">放今天</button></div></li>`).join('');
+ $('week7').innerHTML=(nowIdx?`<span class="past">已过 ${nowIdx} 天 · 无任务</span>`:'')+DAYS.slice(nowIdx).map((d,i)=>`<i class="${i?'':'me'}">${d}</i>`).join('');
+ $('pillOd').textContent='逾期 '+S.od.length;
+ $('pillIn').textContent='收件箱 '+S.inbox.length;
+ lastAdded=null;
+}
+function take(list,id){const i=S[list].findIndex(o=>o.id===id);return i<0?null:S[list].splice(i,1)[0]}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('.claim');if(!b)return;
+ const o=take(b.dataset.src,+b.dataset.id);if(o){S.today.push(o);lastAdded=o.id;render()}});
+$('qa').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.value.trim()&&!e.isComposing){S.inbox.push({id:nextId++,t:'未分类',x:e.target.value.trim()});e.target.value='';render()}});
+
+/* ---------- focus mode ---------- */
+function setFocus(on){
+ cols.classList.toggle('focus',on);
+ const f=$('fbtn');f.setAttribute('aria-pressed',on);
+ const tip=on?'退出专注 (F)':'专注模式 (F)';f.dataset.tip=tip;f.setAttribute('aria-label',tip);
+}
+$('fbtn').addEventListener('click',()=>setFocus(!cols.classList.contains('focus')));
+$('pillOd').addEventListener('click',()=>setFocus(false));
+$('pillIn').addEventListener('click',()=>setFocus(false));
+document.addEventListener('keydown',e=>{
+ if(e.key!=='f'&&e.key!=='F')return;
+ if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing)return;
+ const t=e.target;
+ if(t&&((t.closest&&t.closest('input,textarea,select,[contenteditable]'))||t.isContentEditable))return;
+ setFocus(!cols.classList.contains('focus'));
+});
+
+/* ---------- drag (pointer events, no library) ---------- */
+let drag=null;
+const real=(c,skip)=>c.classList.contains('task')&&!c.classList.contains('home')&&!c.classList.contains('slot')&&c!==skip;
+function setH(el,h,m){el.style.height=h+'px';el.style.marginBottom=m+'px'}
+function expand(el){setH(el,drag.h,8)}
+function collapse(el){setH(el,0,0)}
+function killSlot(){
+ const s=drag.slot;if(!s)return;drag.slot=null;s.classList.add('dying');collapse(s);
+ setTimeout(()=>s.remove(),480)}
+function nextReal(el,sibs){let n=el.nextElementSibling;while(n&&!sibs.includes(n))n=n.nextElementSibling;return n||null}
+function position(el,ul,y){
+ const sibs=[...ul.children].filter(c=>real(c,el));
+ let before=null;
+ for(const c of sibs){const r=c.getBoundingClientRect();if(y<r.top+r.height/2){before=c;break}}
+ if(el.parentNode===ul&&nextReal(el,sibs)===before)return;
+ ul.insertBefore(el,before);
+}
+function targetAt(x,y){
+ for(const c of document.querySelectorAll('[data-drop]')){
+  const r=c.getBoundingClientRect();
+  if(r.width>0&&r.height>0&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return c}
+ return null}
+function place(card,y){
+ document.querySelectorAll('[data-drop].over').forEach(c=>{if(c!==card)c.classList.remove('over')});
+ if(!card){if(drag.slot)killSlot();if(drag.originOk){expand(drag.home);drag.homeOn=true}return}
+ card.classList.add('over');
+ const ul=card.querySelector('ul[data-list]');
+ if(ul===drag.originUl&&drag.originOk){
+  if(drag.slot)killSlot();
+  expand(drag.home);drag.homeOn=true;position(drag.home,ul,y);
+ }else{
+  collapse(drag.home);drag.homeOn=false;
+  if(!drag.slot||drag.slot.parentNode!==ul){
+   if(drag.slot)killSlot();
+   const s=document.createElement('li');s.className='task slot';setH(s,0,0);ul.appendChild(s);void s.offsetHeight;drag.slot=s;
+  }
+  position(drag.slot,ul,y);expand(drag.slot);
+ }
+}
+document.addEventListener('pointerdown',e=>{
+ if(e.button!==0||drag)return;
+ const el=e.target.closest('.task');
+ if(!el||el.classList.contains('nodrag')||el.classList.contains('slot')||e.target.closest('button,input'))return;
+ drag={el,id:+el.dataset.id,from:el.dataset.from,sx:e.clientX,sy:e.clientY,started:false,lx:e.clientX,slot:null,homeOn:true};
+});
+document.addEventListener('pointermove',e=>{
+ if(!drag)return;
+ if(!drag.started){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5)return;start(e)}
+ const g=drag.ghost;
+ g.style.left=(e.clientX-drag.ox)+'px';g.style.top=(e.clientY-drag.oy)+'px';
+ const dx=e.clientX-drag.lx;drag.lx=e.clientX;
+ drag.rot=Math.max(-2,Math.min(2,drag.rot*.8+dx*.2));
+ g.style.rotate=(Math.abs(drag.rot)<1?(drag.rot<0?-1:1):drag.rot)+'deg';
+ place(targetAt(e.clientX,e.clientY),e.clientY);
+});
+function start(e){
+ const el=drag.el,r=el.getBoundingClientRect();
+ drag.h=r.height;drag.ox=e.clientX-r.left;drag.oy=e.clientY-r.top;drag.rot=1.2;
+ drag.home=el;drag.originUl=el.parentNode;drag.originOk=drag.originUl.dataset.list!=='od';
+ const g=el.cloneNode(true);g.classList.add('ghost');g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';
+ document.body.appendChild(g);drag.ghost=g;
+ setH(el,r.height,8);void el.offsetHeight;
+ el.classList.add('home');
+ document.body.classList.add('dragging');drag.started=true;
+ requestAnimationFrame(()=>{g.style.scale='1.02';g.style.rotate='1.2deg'});
+}
+function finish(cancel){
+ const d=drag;drag=null;if(!d||!d.started)return;
+ document.body.classList.remove('dragging');
+ document.querySelectorAll('[data-drop].over').forEach(c=>c.classList.remove('over'));
+ let ph=d.el,dest=null;
+ if(!cancel){
+  if(d.slot&&d.slot.parentNode){ph=d.slot;dest=d.slot.parentNode}
+  else if(d.homeOn&&d.originOk){ph=d.el;dest=d.originUl}
+ }
+ let idx=0;
+ if(dest){for(const c of dest.children){if(c===ph)break;if(real(c))idx++}}
+ const r=ph.getBoundingClientRect(),g=d.ghost;
+ g.style.transition='left .26s var(--spring),top .26s var(--spring),scale .26s ease,rotate .26s ease';
+ g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.scale='1';g.style.rotate='0deg';
+ const gi=g.querySelector('.in');if(gi)gi.style.boxShadow='0 1px 2px rgba(0,0,0,.04)';
+ setTimeout(()=>{
+  g.remove();
+  if(dest){const o=take(d.from,d.id);if(o){S[dest.dataset.list].splice(idx,0,o);if(dest.dataset.list!==d.from)lastAdded=o.id}}
+  render();
+ },290);
+}
+document.addEventListener('pointerup',()=>finish(false));
+document.addEventListener('pointercancel',()=>finish(true));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag&&drag.started)finish(true)});
+document.addEventListener('dragstart',e=>e.preventDefault());
+
+function apply(){
+ const h=location.hash;
+ S={od:OD0.slice(),inbox:IN0.slice(),pend:[],today:[],week:[]};
+ if(h.includes('clear'))S.od=[];
+ nowIdx=h.includes('wed')?2:0;
+ if(h.includes('claim2'))S.today=S.od.splice(2,2);
+ render();
+ if(h.includes('focus')){cols.classList.add('nt');setFocus(true);setTimeout(()=>cols.classList.remove('nt'),60)}
+}
+addEventListener('hashchange',apply);apply();
+})();
+</script>
+</body></html>

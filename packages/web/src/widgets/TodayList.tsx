@@ -1,25 +1,28 @@
 /*
- * TodayList：今日待办（含逾期区）。视图 = 查询：全部数据来自 tasksOn / overdueTasks / eventsOn。
+ * TodayList：今日待办。视图 = 查询：全部数据来自 tasksOn / eventsOn。
+ * 逾期区已经是独立的 Overdue widget（右侧常驻栏）；只有 workspace 里没放 Overdue 时（老配置），这里才内联画一份。
  * 分组由 cfg.groupBy 决定，卡片上的维度去重由 ctxDims(cfg) 决定（groupBy 和 filter 都算）——这里没有任何 thread 硬编码。
  */
 import { MoreHorizontal } from 'lucide-react'
 import { Fragment, useId } from 'react'
 import { filterLabelOf } from './filterLabel'
+import { OverduePanel } from './Overdue'
 import { WidgetFrame } from './WidgetFrame'
 import type { WidgetProps } from './types'
-import { DraggableTask } from '@/components/dnd/DropZone'
 import { TaskZoneList } from '@/components/dnd/TaskZoneList'
-import { GroupHead } from '@/components/GroupHead'
+import { FocusToggle } from '@/components/FocusToggle'
 import { HiddenHint } from '@/components/HiddenHint'
+import { TodayClaim } from '@/components/TodayClaim'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { batchComplete, batchMove, weekDemote } from '@/data/actions'
-import { useQueryCtx, useView } from '@/data/hooks'
-import { ctxDims, groupTasks } from '@/domain/dims'
-import { md, wdName } from '@/domain/dates'
-import { eventsOn, hiddenTodayCount, overdueTasks, tasksOn } from '@/domain/queries'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { batchComplete } from '@/data/actions'
+import { useQueryCtx, useView, useWorkspaceConfig } from '@/data/hooks'
+import { toggleThreadGrouping } from '@/data/workspace'
+import { ctxDims } from '@/domain/dims'
+import { eventsOn, hiddenTodayCount, tasksOn } from '@/domain/queries'
 import { getToday } from '@/lib/clock'
+import { hasWidget } from '@/workspace/layout'
 
 const KIND_LABEL = { deadline: '截止', appointment: '预约', milestone: '里程碑', anniversary: '纪念日' } as const
 
@@ -31,77 +34,49 @@ export function TodayList({ cfg }: WidgetProps) {
   const today = getToday()
 
   const list = tasksOn(view, q, today)
-  const overdue = overdueTasks(view, q)
   const open = list.filter((t) => t.status !== 'done')
   const events = eventsOn(view, q, today)
   const hiddenN = hiddenTodayCount(view, q)
   const filterLabel = filterLabelOf(view, cfg)
 
-  // 逾期区：只能拖出去（拖到今天 = 认领，拖到本周的某天 / 浮动 = 重新安排），不是落点——它按 do_on 排，区内顺序不是 rank
-  const overdueCards = (tasks: typeof overdue) =>
-    tasks.map((t) => <DraggableTask key={t.id} task={t} view={view} hide={hide} zone={{ kind: 'overdue', doOn: null, scope }} />)
-  const overdueGroups = groupTasks(overdue, view, cfg.groupBy)
+  const inlineOverdue = !hasWidget(useWorkspaceConfig(), 'Overdue')
 
   return (
     <Fragment>
-      {overdue.length > 0 && (
-        <section data-section="overdue" className="mb-widget min-w-0 rounded-lg border border-warn/30 border-l-[3px] border-l-warn bg-panel">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 px-head-x pt-1.5 pb-0.5 text-xs text-warn">
-            <b className="font-semibold">逾期 {overdue.length} 项</b>
-            <span className="min-w-0 text-faint">不会自动顺延 · 点「放今天」认领</span>
-          </div>
-          <div className="p-body">
-            {overdueGroups
-              ? overdueGroups.map((g) => (
-                  <div key={`${g.dim}:${g.key}`}>
-                    <GroupHead group={g} view={view} />
-                    {overdueCards(g.list)}
-                  </div>
-                ))
-              : overdueCards(overdue)}
-          </div>
-        </section>
-      )}
+      {/* 老配置（workspace 里没有 Overdue widget）：逾期仍画在今日待办上方，不因为拆出 widget 而整块消失。新配置里它是右侧常驻栏。 */}
+      {inlineOverdue && <OverduePanel cfg={cfg} />}
 
       <WidgetFrame
         cfg={cfg}
         hero
-        count={`${open.length} 项待办`}
-        sub={
-          <>
-            {md(today)} {wdName(today)}
-            <HiddenHint count={hiddenN} />
-          </>
-        }
+        count={open.length}
+        // 日期不在这里重复：顶栏右上角已经有「今天 12/15 周二」
+        sub={hiddenN > 0 ? <HiddenHint count={hiddenN} /> : undefined}
         filterLabel={filterLabel}
         actions={
+          <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-xs" aria-label="批量操作" title="批量操作">
+              <Button variant="ghost" size="icon-xs" aria-label="更多操作" title="更多操作">
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
+              {/* 分组只有开 / 关两态（groupBy 要么是 'thread' 要么没有），所以是一个勾选项，不配在标题栏占一个常驻标签 */}
+              <DropdownMenuCheckboxItem checked={!!cfg.groupBy} onCheckedChange={() => void toggleThreadGrouping()}>
+                按主题分组 <span className="ml-auto pl-3 text-xs text-faint">今日和逾期</span>
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem
                 disabled={!open.length}
                 onSelect={() => void batchComplete(open.map((t) => t.id), `今日待办全部完成（${open.length} 项）`)}
               >
                 全部完成 <span className="ml-auto text-xs text-faint">{open.length}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!open.length}
-                onSelect={() => void batchMove(open.map((t) => t.id), 'tomorrow', `今日未完成的 ${open.length} 项推到明天`)}
-              >
-                未完成的推到明天 <span className="ml-auto text-xs text-faint">{open.length}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!open.length}
-                onSelect={() => void batchMove(open.map((t) => t.id), 'week', `今日未完成的 ${open.length} 项降到${weekDemote().label}`)}
-              >
-                未完成的降到{weekDemote().label} <span className="ml-auto text-xs text-faint">{open.length}</span>
-              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <FocusToggle />
+          </>
         }
       >
         {events.map((e) => (
@@ -111,7 +86,8 @@ export function TodayList({ cfg }: WidgetProps) {
           </div>
         ))}
         <div className="p-body">
-          <TaskZoneList scope={scope} kind="today" doOn={today} tasks={list} groupBy={cfg.groupBy} view={view} hide={hide} hero empty="今天还没认领任何事 · 拖到这里 = 认领" />
+          {/* 空态只说一次：整块认领入口就是空区的内容（拖到它上面 = 认领；有数据时标题栏只留名称 + 计数） */}
+          <TaskZoneList scope={scope} kind="today" doOn={today} tasks={list} groupBy={cfg.groupBy} view={view} hide={hide} hero empty={<TodayClaim cfg={cfg} />} />
         </div>
       </WidgetFrame>
     </Fragment>

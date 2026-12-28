@@ -1,14 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
 @import "./styles/tokens.css";
 
-@custom-variant dark (&:is(.dark *));
+/* shadcn 的 dark: 变体跟随主题属性（以前跟 <html class=dark>）——仍然是纯 CSS，组件不感知 */
+@custom-variant dark (&:is([data-theme='dark'], [data-theme='dark'] *));
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -43,6 +42,14 @@
 }
 
 
+/*
+ * 卡片的「活」状态（操作栏展开 / 显现的条件）：指针悬停、键盘聚焦（:focus-visible，鼠标点一下留下的焦点不算——否则点过的卡永远撑着）、
+ * 卡里有菜单开着（Radix 的 data-state=open；菜单在 portal 里，卡片自己不再 :hover）。
+ * 拖动中（body[data-dnd]）：别的卡不再因为 hover 变高——落点矩形在拖动开始那一刻量一次，中途不许动；只有被拖的那张（card-held）保持展开。
+ */
+@custom-variant card-live (body:not([data-dnd]) [data-card]:is(:hover, :focus-visible, :has(:focus-visible), :has([data-state='open'])) &);
+@custom-variant card-held (body[data-dnd] [data-card][data-dragging] &);
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -50,6 +57,24 @@
   /* 注意：字号不能设在 html 上——rem 是相对 html 字号的，设了 13.5px 整套 rem token 都会缩水。 */
   html {
     @apply bg-background;
+    /*
+     * 永久预留滚动条沟槽（常驻约 15px，接受）。hover 展开操作栏那一行会让文档变高 17px；页面正好比视口矮不到 17px 时，
+     * 没有沟槽的话滚动条会冒出来又消失，每次可用宽度变 15px → 三栏整体重排（闪烁）。有沟槽，有没有滚动条布局都不变。
+     */
+    scrollbar-gutter: stable;
+    /*
+     * 页面不是文档，默认不让选字。根因（第十三轮实测）：任务标题是 contenteditable，鼠标按在页面**任何空白处**（卡片之间、栏缝、页边距、widget 的内边距）时，
+     * Chrome 的默认动作是「把光标放到离点击位置最近的可选文字上」——最近的可选文字就是某条标题（同一行的、或 DOM 里第一条），于是那条标题拿到焦点、进入编辑态；
+     * 随后任何按键都打进标题，失焦时自动保存。没有任何 JS 调用 .focus()（实测 focusin 前后没有 focus() 栈），是浏览器的 hit-test 吸附。
+     * 在 html 上设 user-select:none 之后空白点击不再产生选区，也就不会吸附到标题（body / main 上设都不够：实测 body 上设无效，main 上设漏掉 main 以外的页边距）。
+     * 需要选字的地方显式开回来：标题编辑器（EditableTitle 自带 select-text）、输入框（本来就不受影响）、toast / 对话框 / 抽屉（错误信息要能复制）。
+     */
+    user-select: none;
+  }
+  [data-sonner-toast],
+  [role='dialog'],
+  [role='alertdialog'] {
+    user-select: text;
   }
   body {
     @apply m-0 min-w-0 bg-background font-sans text-base text-foreground antialiased;
@@ -60,4 +85,31 @@
   [hidden] {
     display: none !important;
   }
+}
+
+/* 标题里的行内格式（lib/inlineMd）：EditableTitle 和 InlineTitle 共用。色值全在 tokens.css 的两套调色板里 */
+.inline-md strong {
+  font-weight: 600;
+  color: var(--color-strong);
+}
+.inline-md code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--color-code-line);
+  background: var(--color-code-bg);
+}
+
+/*
+ * 统一的键盘焦点环：2px 实线、偏移 2px、同一个颜色 token。贴着元素自己的圆角（outline 会跟着 border-radius 走），
+ * 所以用它的元素要有一个和内容相称的圆角（行内标签 rounded-md，不是 rounded-xs）。
+ * 只在 :focus-visible（键盘）出现，鼠标点击不出现。不是按钮的东西（折叠行、静态徽标）不用它，也不做背景态。
+ */
+.focus-ring {
+  outline: none;
+}
+.focus-ring:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }

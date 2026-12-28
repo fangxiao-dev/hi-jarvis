@@ -20,7 +20,6 @@ describe('挂历周模型', () => {
       mk('wk', { do_on: '2026-W51' }),
       mk('nowk', { do_on: '2026-W52' }),
       mk('none'), // do_on 空：不在挂历里
-      mk('inbox', { status: 'inbox', do_on: '2026-12-17' }),
       mk('gone', { status: 'dropped', do_on: '2026-12-17' }),
     ],
     [ev('e', '2026-12-18'), ev('multi', '2026-12-19', { end_date: '2026-12-20' })],
@@ -32,7 +31,7 @@ describe('挂历周模型', () => {
     expect(m.days.map((d) => d.isToday)).toEqual([false, false, true, false, false, false, false])
     expect(m.days.map((d) => d.isPast)).toEqual([true, true, false, false, false, false, false])
   })
-  it('日期型 → 那一天的格子，按 rank 排；收件箱 / 已删 / 空 do_on 都不进格子', () => {
+  it('日期型 → 那一天的格子，按 rank 排；已删 / 空 do_on 都不进格子', () => {
     expect(m.days[3].tasks.map((t) => t.id)).toEqual(['day0', 'day'])
     expect(m.days.flatMap((d) => d.tasks).map((t) => t.id).sort()).toEqual(['day', 'day0'])
   })

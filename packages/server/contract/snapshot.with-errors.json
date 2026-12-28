@@ -26,8 +26,7 @@
           "span": "side",
           "widgets": [
             { "widget": "WeekList", "title": "本周待办" },
-            { "widget": "Inbox", "title": "收件箱" },
-            { "widget": "Someday", "title": "待定" }
+            { "widget": "Inbox", "title": "收件箱" }
           ]
         }
       ]
@@ -39,7 +38,7 @@
       "path": "tasks/bad--x.md",
       "id": "bad",
       "kind": "invalid",
-      "message": "task 校验失败：status: Invalid option: expected one of \"inbox\"|\"todo\"|\"doing\"|\"blocked\"|\"done\"|\"dropped\"（原值 \"finished\"）"
+      "message": "task 校验失败：status: Invalid option: expected one of \"todo\"|\"doing\"|\"blocked\"|\"done\"|\"dropped\"（原值 \"finished\"）"
     },
     {
       "path": "tasks/dup--a.md",

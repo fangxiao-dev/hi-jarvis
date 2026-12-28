@@ -104,6 +104,17 @@ Tauri 的 EXE 是**自包含**的：把 `target/<triple>/release/<name>.exe` 复
 **后台标签页不轮询**（`document.visibilityState !== 'visible'` 时跳过），所以隐藏的标签页在上面第二种情况下不会发现断线，
 回到前台时 `visibilitychange` 才会触发一次重取。
 
+**Tailwind v4 的 `top-foo` / `inset-foo` 不会去读 `--spacing-foo`。** `--spacing-*` 只给 `p-* m-* gap-* w-* h-*` 这类用，
+`top-*` 查的是 `--inset-*`（数字才会走 `--spacing` 乘数）。症状：`sticky top-rail` 不报错、不生效，`getComputedStyle(el).top` 是 `auto`。
+要用 token 就写 `top-[var(--spacing-rail-top)]`。验 sticky 要看 `getBoundingClientRect().top` 随滚动是否固定，别只看 class 在不在。
+
+**sticky 栏如果是 grid 里最高的一列，就没有滑动空间。** grid 行高 = 最高那列，sticky 只能在自己的 grid 区域内滑动：
+栏本身最高，就一点余量都没有，看起来像没生效。常驻栏要配 `max-height`（视口高度减顶部偏移）+ `overflow-y:auto`，让它的在流高度不超过视口。
+
+**服务端是 `tsx` 跑源码，改了 `packages/schema` 要重启服务才生效。** `WorkspaceConfigSchema` 是 `z.object`（会剥掉未知键），
+旧进程会把新加的列属性（`sticky` / `stackOrder`）从 `GET /api/workspace` 里**静默吞掉**——前端拿到的配置没有这些键，布局看起来「没生效」。
+调前端布局时起第二个服务（`--config <path>` 指到 vault 副本，换端口），不用改 `vault.config.json`。
+
 ## DeskBox 自定义格子（已归档，见 ADR-0009 后续）
 
 格子已经下线，这节只为「以后要接别的声明式桌面壳子」留参考。

@@ -16,6 +16,8 @@ const ConfigFileSchema = z.strictObject({
   /** 只允许回环地址：本服务没有认证。 */
   host: z.enum(['127.0.0.1', 'localhost', '::1']).default('127.0.0.1'),
   port: z.number().int().min(1).max(65535).default(4700),
+  /** 额外放行的 Host 主机名（不含端口），如 tailscale serve 的 xxx.ts.net。默认空 = 只认回环；仍只监听回环，由 serve 转发进来。 */
+  allowedHosts: z.array(z.string().min(1)).default([]),
   /** JSON 没有注释：`"//"` 键只用来在配置里写说明，内容被忽略（vault.config.example.json 用它）。 */
   '//': z.union([z.string(), z.array(z.string())]).optional(),
 })
@@ -26,6 +28,7 @@ export interface ServerConfig {
   indexPath?: string
   host: string
   port: number
+  allowedHosts: string[]
   configPath: string
 }
 
@@ -56,8 +59,8 @@ export function loadConfig(argv = process.argv.slice(2), env = process.env): Ser
   if (!r.success) {
     throw new StartupError(`配置 ${configPath} 不合法：${r.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('；')}`)
   }
-  const { vault, indexPath, host, port } = r.data
+  const { vault, indexPath, host, port, allowedHosts } = r.data
   const here = dirname(configPath)
   const abs = (p: string) => (isAbsolute(p) ? p : resolve(here, p))
-  return { vault: abs(vault), ...(indexPath ? { indexPath: abs(indexPath) } : {}), host, port, configPath }
+  return { vault: abs(vault), ...(indexPath ? { indexPath: abs(indexPath) } : {}), host, port, allowedHosts: allowedHosts.map((h) => h.toLowerCase()), configPath }
 }

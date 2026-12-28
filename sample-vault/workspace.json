@@ -1,34 +1,52 @@
 {
-  "breakpoint": 1180,
+  "breakpoint": 1280,
   "spans": {
-    "main": 58,
-    "side": 42
+    "main": 44,
+    "side": 28,
+    "rail": 28
   },
   "columns": [
     {
-      "span": "main",
+      "span": "side",
+      "width": 28,
       "widgets": [
         {
-          "widget": "TodayList",
-          "title": "今日待办",
-          "groupBy": "thread"
+          "widget": "Inbox",
+          "title": "收件箱",
+          "stackOrder": 3,
+          "focus": "pill"
         }
       ]
     },
     {
-      "span": "side",
+      "span": "main",
+      "width": 44,
       "widgets": [
         {
+          "widget": "TodayList",
+          "title": "今日",
+          "groupBy": "thread",
+          "stackOrder": 0
+        },
+        {
           "widget": "WeekList",
-          "title": "本周待办"
-        },
+          "title": "本周",
+          "stackOrder": 2,
+          "focus": "hide"
+        }
+      ]
+    },
+    {
+      "span": "rail",
+      "width": 28,
+      "sticky": true,
+      "widgets": [
         {
-          "widget": "Inbox",
-          "title": "收件箱"
-        },
-        {
-          "widget": "Someday",
-          "title": "待定"
+          "widget": "Overdue",
+          "title": "逾期",
+          "groupBy": "thread",
+          "stackOrder": 1,
+          "focus": "pill"
         }
       ]
     }

@@ -45,6 +45,36 @@ describe('PUT /api/workspace', () => {
     expect((await h.snapshot()).workspace).toEqual({ config: NEXT, rev: body.newRev })
   })
 
+  it('栏宽往返：PUT 带 columns[].width → 落盘 → 重新 GET / snapshot 原样回来；再 PUT 一份不带 width 的（重置）→ 字段真的消失', async () => {
+    const h = await start(FILES)
+    const { rev } = await get(h)
+    const sized = { ...WORKSPACE_CFG, columns: WORKSPACE_CFG.columns.map((c, i) => ({ ...c, width: [31.5, 40, 28.5][i % 3] })) }
+    const a = await put(h, { config: sized, rev })
+    expect(a.body).toEqual({ ok: true, newRev: expect.any(String) })
+    expect(JSON.parse(h.read('workspace.json')).columns.map((c: { width?: number }) => c.width)).toEqual(sized.columns.map((c) => c.width))
+    expect((await get(h)).config).toEqual(sized)
+    expect((await h.snapshot()).workspace).toEqual({ config: sized, rev: a.body.newRev })
+    const b = await put(h, { config: WORKSPACE_CFG, rev: a.body.newRev })
+    expect(b.body.ok).toBe(true)
+    expect(h.read('workspace.json')).not.toContain('"width"')
+    expect((await get(h)).config).toEqual(WORKSPACE_CFG)
+  })
+
+  it('旧配置（workspace.json 里没有 width）照常加载，不报 invalid、不进 errors', async () => {
+    const h = await start(FILES)
+    expect(h.read('workspace.json')).not.toContain('width')
+    expect((await get(h)).config).toEqual(WORKSPACE_CFG)
+    expect((await h.snapshot()).errors).toEqual([])
+  })
+
+  it('width 不合法（0）的 workspace.json：整份回落默认并报 invalid，不是悄悄接受', async () => {
+    const bad = { ...WORKSPACE_CFG, columns: WORKSPACE_CFG.columns.map((c) => ({ ...c, width: 0 })) }
+    const h = await start({ 'tasks/t1.md': taskMd('t1'), 'workspace.json': JSON.stringify(bad) })
+    const snap = await h.snapshot()
+    expect(snap.errors.map((e: { path: string; kind: string }) => [e.path, e.kind])).toContainEqual(['workspace.json', 'invalid'])
+    expect(JSON.stringify(snap.workspace.config)).not.toContain('"width":0')
+  })
+
   it('旧 rev → 200 {ok:false,reason:"stale",currentRev,current}，文件不变', async () => {
     const h = await start(FILES)
     const { rev } = await get(h)
