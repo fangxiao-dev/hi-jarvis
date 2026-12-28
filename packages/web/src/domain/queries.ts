@@ -58,7 +58,7 @@ export function eventVisible(v: View, q: QueryCtx, e: CalEvent): boolean {
 
 export function tasksOn(v: View, q: QueryCtx, doOn: string): Task[] {
   return v.tasks
-    .filter((t) => t.do_on === doOn && t.status !== 'dropped' && t.status !== 'inbox' && passes(v, q, t))
+    .filter((t) => t.do_on === doOn && t.status !== 'dropped' && passes(v, q, t))
     .sort(byRank)
 }
 export function overdueTasks(v: View, q: QueryCtx): Task[] {
@@ -71,22 +71,17 @@ export function eventsOn(v: View, q: QueryCtx, date: string): CalEvent[] {
 export function hiddenTodayCount(v: View, q: QueryCtx): number {
   let n = 0
   for (const t of v.tasks) {
-    if (t.status === 'dropped' || t.status === 'inbox') continue
+    if (t.status === 'dropped') continue
     if (!hiddenHide(v, q, t) || !matchFilter(v, q, t)) continue
     if (t.do_on === q.today || isOverdue(t, q.today)) n++
   }
   return n
 }
 
-/** 收件箱 = status == inbox（CONTEXT.md）。没有 Inbox 实体，这就是一条查询。 */
-export function inboxTasks(v: View, q: QueryCtx): Task[] {
-  return v.tasks.filter((t) => t.status === 'inbox' && passes(v, q, t)).sort(byRank)
-}
+/** 没完成、没删——收件箱「收」的状态范围（todo / doing / blocked）。 */
+const isOpenTask = (t: Task) => t.status !== 'done' && t.status !== 'dropped'
 
-/** 没完成、没删、也不在收件箱（收件箱有自己的落脚处）——待定「收」的状态范围。 */
-const isOpenTask = (t: Task) => t.status !== 'done' && t.status !== 'dropped' && t.status !== 'inbox'
-
-/** t 的祖项链会绕回 t 自己（成环）。schema 不允许，但脏数据不能让待定把环里的任务全吞掉。 */
+/** t 的祖项链会绕回 t 自己（成环）。schema 不允许，但脏数据不能让收件箱把环里的任务全吞掉。 */
 function inCycle(v: View, t: Task): boolean {
   const seen = new Set<string>([t.id])
   for (let p = t.parent ? v.taskById.get(t.parent) : undefined; p; p = p.parent ? v.taskById.get(p.parent) : undefined) {
@@ -99,28 +94,29 @@ function inCycle(v: View, t: Task): boolean {
 
 /**
  * 这一项此刻有没有「作为一张卡片」真的摆在用户面前（在当前 q 的范围内）：
- * 没完成 / 没删 / 不在收件箱、没被隐藏主题或筛选挡掉，并且——排了期就一定在日程 / 挂历里；
- * 没排期的话，只有它自己没被它的（可见的）父项盖住、能进待定时才算。
+ * 没完成 / 没删、没被隐藏主题或筛选挡掉，并且——排了期就一定在日程 / 挂历里；
+ * 没排期的话，只有它自己没被它的（可见的）父项盖住、能进收件箱时才算。
  */
 function cardShown(v: View, q: QueryCtx, t: Task): boolean {
   return isOpenTask(t) && passes(v, q, t) && (!!t.do_on || !coveredByParent(v, q, t))
 }
 
-/** t 的父项此刻真的显示着——父项卡片上的子项进度（0/2）就是 t 的落脚处，t 不必再进待定。 */
+/** t 的父项此刻真的显示着——父项卡片上的子项进度（0/2）就是 t 的落脚处，t 不必再进收件箱。 */
 function coveredByParent(v: View, q: QueryCtx, t: Task): boolean {
   const p = t.parent ? v.taskById.get(t.parent) : undefined
   return !!p && !inCycle(v, t) && cardShown(v, q, p)
 }
 
 /**
- * 待定 = **安全网**（CONTEXT.md「待定」）：接住所有「没完成、没排期、在当前范围内没有别处能看见」的任务。
- * 收 status ∈ {todo, doing, blocked} 且 do_on 为空（inbox 不收——它有自己的收件箱），且 passes（主题没被隐藏 / 筛选）。
+ * 收件箱 = **安全网**（CONTEXT.md「收件箱是安全网」，ADR-0013；原来叫「待定」，和 status:inbox 的旧收件箱合并后沿用这条查询）：
+ * 接住所有「没完成、没排期、在当前范围内没有别处能看见」的任务。
+ * 收 status ∈ {todo, doing, blocked} 且 do_on 为空，且 passes（主题没被隐藏 / 筛选）。
  *
- * 排除规则（唯一的一条）：父项**此刻真的可见**的子项不收——父项卡片上有子项进度，再进待定是重复。
- * 「可见」≠「活着」：父项在已隐藏主题 / 收件箱 / 被筛选挡掉 / 已完成 / 已删 / 不存在 / 自己也被它的父项盖住（链中间断）时，
- * 子项必须进待定。原则：**宁可重复显示，不可丢**——两处都能看到只是小毛病，一处都看不到就是丢活。
+ * 排除规则（唯一的一条）：父项**此刻真的可见**的子项不收——父项卡片上有子项进度，再进收件箱是重复。
+ * 「可见」≠「活着」：父项在已隐藏主题 / 被筛选挡掉 / 已完成 / 已删 / 不存在 / 自己也被它的父项盖住（链中间断）时，
+ * 子项必须进收件箱。原则：**宁可重复显示，不可丢**——两处都能看到只是小毛病，一处都看不到就是丢活。
  */
-export function somedayTasks(v: View, q: QueryCtx): Task[] {
+export function inboxTasks(v: View, q: QueryCtx): Task[] {
   return v.tasks.filter((t) => isOpenTask(t) && !t.do_on && passes(v, q, t) && !coveredByParent(v, q, t)).sort(byRank)
 }
 
@@ -136,7 +132,7 @@ export function tasksInWeek(v: View, q: QueryCtx, w: string): Task[] {
   const e = weekEnd(w)
   return v.tasks
     .filter((t) => {
-      if (t.status === 'dropped' || t.status === 'inbox' || !passes(v, q, t)) return false
+      if (t.status === 'dropped' || !passes(v, q, t)) return false
       if (!t.do_on) return false
       const p = parseDoOn(t.do_on)
       return p.kind === 'week' ? p.week === w : p.kind === 'day' ? p.date >= s && p.date <= e : false
@@ -144,20 +140,32 @@ export function tasksInWeek(v: View, q: QueryCtx, w: string): Task[] {
     .sort(byDoOnRank)
 }
 
-export type HiddenKind = 'today' | 'week' | 'someday'
-/** 该 widget 本该显示、却因为主题被隐藏而没显示的条数——隐藏不能是无声的。收件箱没有这个提示（原型如此）。 */
+/**
+ * 「本周」卡片自己管的那部分：本周浮动（周型 == w）+ 严格晚于今天的日子（明天 → 周日）。
+ * **不含今天**（它们在「今日」里，同一条不在屏幕上出现两次）、**不含已过去的日子**（未完成的在逾期里，完成的不需要再看）。
+ * 卡片右上角的计数就是它的长度。这是视图层的过滤——do_on 一个字节都没动，同一条任务在「今日」里照常算。
+ */
+export function weekAheadTasks(v: View, q: QueryCtx, w: string, today: string): Task[] {
+  return tasksInWeek(v, q, w).filter((t) => {
+    const p = parseDoOn(t.do_on!)
+    return p.kind === 'week' || (p.kind === 'day' && p.date > today)
+  })
+}
+
+export type HiddenKind = 'today' | 'week' | 'inbox'
+/** 该 widget 本该显示、却因为主题被隐藏而没显示的条数——隐藏不能是无声的。 */
 export function hiddenCount(v: View, q: QueryCtx, kind: HiddenKind, week: string): number {
-  if (kind === 'someday') {
-    // 「打开显示已隐藏之后，待定会多出几条」。直接拿待定自己的查询做差，不另写一份口径（两份口径迟早漂移）。
-    // 多出来的 = 只因为自己的主题被隐藏而不显示的任务；隐藏父项的子项不算（它已经在默认待定里了，第 1 类）。
+  if (kind === 'inbox') {
+    // 「打开显示已隐藏之后，收件箱会多出几条」。直接拿收件箱自己的查询做差，不另写一份口径（两份口径迟早漂移）。
+    // 多出来的 = 只因为自己的主题被隐藏而不显示的任务；隐藏父项的子项不算（它已经在默认收件箱里了，第 1 类）。
     // 反过来，打开后有的子项会被刚现身的父项盖住而「少掉」——所以是差集，不是两边条数相减。
     if (q.showHidden) return 0
-    const shown = new Set(somedayTasks(v, q).map((t) => t.id))
-    return somedayTasks(v, { ...q, showHidden: true }).filter((t) => !shown.has(t.id)).length
+    const shown = new Set(inboxTasks(v, q).map((t) => t.id))
+    return inboxTasks(v, { ...q, showHidden: true }).filter((t) => !shown.has(t.id)).length
   }
   let n = 0
   for (const t of v.tasks) {
-    if (t.status === 'dropped' || t.status === 'inbox') continue
+    if (t.status === 'dropped') continue
     if (!hiddenHide(v, q, t) || !matchFilter(v, q, t)) continue
     if (kind === 'today') {
       if (t.do_on === q.today || isOverdue(t, q.today)) n++

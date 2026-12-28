@@ -15,6 +15,7 @@ import { openKidsOf } from '@/domain/panorama'
 import type { Task } from '@/domain/types'
 import type { View } from '@/domain/view'
 import { cn } from '@/lib/utils'
+import { plainTitle } from '@/lib/inlineMd'
 
 export function DoneCheck({ task, view, tip, className }: { task: Task; view: View; /** 悬停提示（工作台有，全景没有） */ tip?: boolean; className?: string }) {
   const [asking, setAsking] = useState(false)
@@ -25,7 +26,7 @@ export function DoneCheck({ task, view, tip, className }: { task: Task; view: Vi
       checked={done}
       onCheckedChange={() => (!done && openKids.length ? setAsking(true) : void toggleDone(task.id))}
       aria-label={done ? '重开' : '完成'}
-      className={cn('mt-0.5 self-start rounded-pill border-2 border-line-2 data-[state=checked]:border-ok data-[state=checked]:bg-ok hover:border-ok', className)}
+      className={cn('rounded-pill border-2 border-line-2 data-[state=checked]:border-ok data-[state=checked]:bg-ok hover:border-ok', className)}
     />
   )
   return (
@@ -48,7 +49,7 @@ export function DoneCheck({ task, view, tip, className }: { task: Task; view: Vi
           className="justify-start"
           onClick={() => {
             setAsking(false)
-            void batchComplete([task.id, ...openKids.map((k) => k.id)], `一起完成「${task.title}」+ ${openKids.length} 条直接子项 → done`)
+            void batchComplete([task.id, ...openKids.map((k) => k.id)], `一起完成「${plainTitle(task.title)}」+ ${openKids.length} 条直接子项 → done`)
           }}
         >
           一起完成 <span className="ml-auto text-faint">共 {openKids.length + 1} 条</span>

@@ -45,10 +45,10 @@ export const TASKS: Task[] = [
   task('t12', '时间轴播放版：加 BGM 对齐节奏', 'gift', 'todo', '2026-12-20', null),
   task('t13', '副业店铺库存系统升级（搁置两月）', 'side', 'blocked', '2026-12-22', null),
   task('t14', '新同事 onboarding：开代码权限', 'hiring', 'done', '2026-12-11', null),
-  task('i01', '间隔重复这个方法试一下', null, 'inbox', null, null),
-  task('i02', '把定时任务外包出去', null, 'inbox', null, null),
-  task('i03', '账单统计报表（按商家、类别）', null, 'inbox', null, null),
-  task('i04', '更新年度预算表', null, 'inbox', null, null),
+  task('i01', '间隔重复这个方法试一下', null, 'todo', null, null),
+  task('i02', '把定时任务外包出去', null, 'todo', null, null),
+  task('i03', '账单统计报表（按商家、类别）', null, 'todo', null, null),
+  task('i04', '更新年度预算表', null, 'todo', null, null),
   task('s01', '整理 Obsidian vault 里的旧笔记', 'study', 'todo', null, null),
   task('s02', '副业店铺加多语言支持', 'side', 'todo', null, null),
 ]
@@ -86,26 +86,24 @@ export const EVENTS: CalEvent[] = [
 /**
  * 默认 workspace：整个工作台布局就是这个对象。
  * 渲染规则：视口 ≥ breakpoint → 每个 column 一条 grid 轨道，宽度 = spans[column.span]（fr 权重）；
- *           更窄 → 所有 column 拉直成一列（按 column 顺序，再按 widget 顺序）。
+ *           更窄 → 所有 column 拉直成一列（按 column.stackOrder，缺省按 column 顺序；再按 widget 顺序）。
+ * column.sticky = 常驻栏（宽屏钉在视口里，内容太高时自己滚）；逾期就是放在这样一列里的 Overdue widget。
  * 把 widget 挪到别的 column / 加一列 / 改 groupBy / 加 filter = 只改这个对象。
  */
 export const WORKSPACE: WorkspaceConfig = {
-  breakpoint: 1180,
-  spans: { main: 58, side: 42 },
+  breakpoint: 1280,
+  spans: { main: 44, side: 28, rail: 28 },
+  // 今日居中三栏（ADR-0011/0012）：左 收件箱（和待定合并，ADR-0013）/ 中 今日+本周（主角）/ 右 逾期（常驻）。
+  // 窄屏拉直：今日 → 逾期 → 本周 → 收件箱，靠 widget 级 stackOrder（逾期要插在同一列的今日和本周之间）。
+  // 专注态（ADR-0011）：今日留着；本周收起；逾期 / 收件箱收起并在顶部留一枚只有数字的胶囊。左右两列的 widget 全带 focus → 整列收起。
   columns: [
-    { span: 'main', widgets: [{ widget: 'TodayList', title: '今日待办', groupBy: 'thread' }] },
-    {
-      span: 'side',
-      widgets: [
-        { widget: 'WeekList', title: '本周待办' },
-        { widget: 'Inbox', title: '收件箱' },
-        { widget: 'Someday', title: '待定' },
-      ],
-    },
+    { span: 'side', widgets: [{ widget: 'Inbox', title: '收件箱', stackOrder: 3, focus: 'pill' }] },
+    { span: 'main', widgets: [{ widget: 'TodayList', title: '今日', groupBy: 'thread', stackOrder: 0 }, { widget: 'WeekList', title: '本周', stackOrder: 2, focus: 'hide' }] },
+    { span: 'rail', sticky: true, widgets: [{ widget: 'Overdue', title: '逾期', groupBy: 'thread', stackOrder: 1, focus: 'pill' }] },
   ],
 }
 
 /** 模拟 2a：校验失败的文件不让服务崩，而是进 errors[] */
 export const ERRORS: SnapshotError[] = [
-  { path: 'tasks/t99--bad-status.md', id: 't99', kind: 'invalid', message: 'status: "wip" 不是合法枚举（inbox/todo/doing/blocked/done/dropped）' },
+  { path: 'tasks/t99--bad-status.md', id: 't99', kind: 'invalid', message: 'status: "wip" 不是合法枚举（todo/doing/blocked/done/dropped）' },
 ]

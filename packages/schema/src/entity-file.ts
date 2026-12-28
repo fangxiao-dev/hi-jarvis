@@ -66,7 +66,7 @@ export function parseEntityFile(kind: EntityKind, raw: string): { entity: AnyEnt
 
 const LAYOUT = {
   event: { keys: ['id', 'title', 'date', 'end_date', 'kind', 'thread'], optional: ['end_date', 'thread'] },
-  thread: { keys: ['id', 'title', 'domain', 'color', 'state', 'canvas'], optional: ['canvas'] },
+  thread: { keys: ['id', 'title', 'domain', 'color', 'state', 'canvas', 'rank'], optional: ['canvas', 'rank'] },
 } as const
 
 function serializeFrontmatterEntity(kind: 'event' | 'thread', entity: unknown, originalRaw?: string | null): string {

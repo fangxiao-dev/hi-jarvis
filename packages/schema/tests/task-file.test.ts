@@ -111,3 +111,29 @@ describe('明确拒绝并给可读错误', () => {
     expect(() => serializeTask({ ...task, do_on: '2026-W60' }, COMMENTED)).toThrow(/do_on/)
   })
 })
+
+describe('旧文件里的 status: inbox（ADR-0013）', () => {
+  const legacy = '---\nid: t9\ntitle: 旧收件箱里的\nstatus: inbox\nrank: 1\n---\n备注\n'
+
+  it('读成 todo；文件本身仍是 canonical（不是「格式被规范化」）', () => {
+    expect(parseTaskFile(legacy).task.status).toBe('todo')
+    expect(isCanonical(legacy)).toBe(true)
+  })
+
+  it('这个任务下一次被写入时，磁盘上的 inbox 变成 todo——只改那一行，其余原样', () => {
+    const { task } = parseTaskFile(legacy)
+    const out = serializeTask({ ...task, rank: 2 }, legacy)
+    expect(out).toBe(legacy.replace('status: inbox', 'status: todo').replace('rank: 1', 'rank: 2'))
+    expect(changedLineCount(legacy, out)).toBe(2)
+    expect(parseTaskFile(out).task.status).toBe('todo')
+    // 写过一次之后稳定：再写不会再碰 status
+    expect(serializeTask(parseTaskFile(out).task, out)).toBe(out)
+  })
+
+  it('没有 status 行的文件（缺省 todo）不会因为写别的字段被硬塞一行 status', () => {
+    const raw = '---\nid: t8\ntitle: x\nrank: 1\n---\n'
+    const out = serializeTask({ ...parseTaskFile(raw).task, rank: 2 }, raw)
+    expect(out).not.toContain('status')
+    expect(parseTaskFile(raw).task.status).toBe('todo')
+  })
+})

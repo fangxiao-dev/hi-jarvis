@@ -4,7 +4,7 @@
  *
  * 区 = 每个 Thread 一个 + 固定排最后的「未分类」（thread == null，不是 Thread 实体）。
  * 区内 = 该主题的**顶层**任务（没有活着的父项的），按 rank 排；直接子项在展开时才出现。
- * 收件箱不在全景里（它有自己的 widget；全景是俯瞰已经分拣过的）。
+ * 没排期的任务（do_on 空，工作台里的「收件箱」）和别的任务一样在这里，没有特殊对待（ADR-0013：不再有「还没分拣」的状态）。
  * 隐藏的主题：默认整区不出现；「显示已隐藏」打开（或全局筛选就是它）才出现，且**不给新建入口**。
  */
 import type { QueryCtx } from './queries'
@@ -22,8 +22,6 @@ export interface PanoZone {
   openCount: number
   /** 这一区的未完成的非顶层项数（子项、子子项……）：只是个信息数字，不做跨层汇总 */
   subCount: number
-  /** 属于这一区、但还在收件箱里没分拣的条数 */
-  inboxCount: number
   /** 隐藏的主题区不给新建入口（「搁下的线里不该再冒新东西」） */
   canCreate: boolean
 }
@@ -68,7 +66,7 @@ export function panoramaZones(v: View, q: QueryCtx): PanoZone[] {
   return wanted.map((key): PanoZone => {
     const thread = key === UNCAT ? null : (v.threadById.get(key) ?? null)
     const inZone = v.tasks.filter((t) => alive(t) && matchThread(v, t, key))
-    const top = inZone.filter((t) => t.status !== 'inbox' && isTopLevel(v, t)).sort(sibSort)
+    const top = inZone.filter((t) => isTopLevel(v, t)).sort(sibSort)
     const isHidden = thread?.state === 'hidden'
     return {
       key,
@@ -77,7 +75,6 @@ export function panoramaZones(v: View, q: QueryCtx): PanoZone[] {
       top,
       openCount: top.filter((t) => t.status !== 'done').length,
       subCount: inZone.filter((t) => !isTopLevel(v, t) && t.status !== 'done').length,
-      inboxCount: inZone.filter((t) => t.status === 'inbox' && isTopLevel(v, t)).length,
       canCreate: !isHidden,
     }
   })
@@ -86,7 +83,7 @@ export function panoramaZones(v: View, q: QueryCtx): PanoZone[] {
 /**
  * 新建项（顶层或子项，都是 do_on 空）的 rank：比 do_on 空这一整组里**任何**任务的 rank 都大。
  * 为什么不是「只看这一区 / 这个父项的最大值 + 1」：服务端对「显式写了 rank、且与同 do_on 组里别的任务并列」的新建会把整组重新编号，
- * 而 do_on 空这一组是收件箱、待定、各主题、各层子项**全部**共用的——只看本区取到的 rank 很容易和别处的撞上（实测：撞上后改写了 3 个无关文件）。
+ * 而 do_on 空这一组是收件箱、各主题、各层子项**全部**共用的——只看本区取到的 rank 很容易和别处的撞上（实测：撞上后改写了 3 个无关文件）。
  * 排在整组最后，自然也排在这一区 / 这个父项的最后。
  */
 export function nextNewRank(v: View): number {

@@ -65,8 +65,8 @@ describe('撤销 drop：原路挪回', () => {
     await ev.close()
   })
 
-  it('原 status 是什么就回什么（inbox / blocked / done 都试）', async () => {
-    for (const st of ['inbox', 'blocked', 'done'] as const) {
+  it('原 status 是什么就回什么（todo / blocked / done 都试）', async () => {
+    for (const st of ['todo', 'blocked', 'done'] as const) {
       const raw = `---\nid: s1\ntitle: x\nstatus: ${st}\nrank: 1024\n---\nbody\n`
       const h = await start({ 'tasks/s1--x.md': raw })
       const d = await drop(h, 's1')
@@ -76,6 +76,15 @@ describe('撤销 drop：原路挪回', () => {
       expect(h.read('tasks/s1--x.md')).toBe(raw)
       expect(trashFiles(h)).toEqual([])
     }
+  })
+
+  it('旧文件的 status: inbox（ADR-0013）：drop 记下的是读出来的 todo，restore 之后文件写的是 todo', async () => {
+    const h = await start({ 'tasks/s1--x.md': `---\nid: s1\ntitle: x\nstatus: inbox\nrank: 1024\n---\nbody\n` })
+    const d = await drop(h, 's1')
+    expect(d.trashed.status).toBe('todo')
+    const r = (await h.mutate([{ op: 'restore', id: 's1', rev: d.newRev, trashed: d.trashed }])).body.results[0]
+    expect(r.ok, JSON.stringify(r)).toBe(true)
+    expect(h.read('tasks/s1--x.md')).toBe(`---\nid: s1\ntitle: x\nstatus: todo\nrank: 1024\n---\nbody\n`)
   })
 
   it('在子目录里的任务：回到原来的子目录', async () => {

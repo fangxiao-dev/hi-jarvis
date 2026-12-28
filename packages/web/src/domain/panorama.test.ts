@@ -20,7 +20,7 @@ describe('全景分区', () => {
       mk('a0', { thread: 'k', rank: 1 }),
       mk('a1', { thread: 'k', parent: 'a', rank: 1 }),
       mk('a1x', { thread: 'k', parent: 'a1' }),
-      mk('i', { thread: 'k', status: 'inbox' }),
+      mk('i', { thread: 'k' }), // 没排期（工作台的「收件箱」里）：和别的任务一样在这一区里
       mk('d', { thread: 'k', status: 'dropped' }),
       mk('u'), // 无主题
       mk('h', { thread: 'hid' }),
@@ -39,10 +39,11 @@ describe('全景分区', () => {
     expect(zs.find((z) => z.key === 'hid')).toMatchObject({ hidden: true, canCreate: false })
     expect(zs.filter((z) => z.key !== 'hid').every((z) => z.canCreate)).toBe(true)
   })
-  it('区内只有顶层项、按 rank；子项、收件箱、已删都不在顶层', () => {
+  it('区内只有顶层项、按 rank；子项、已删都不在顶层；没排期的（收件箱里的）和别的任务一样在，没有特殊对待', () => {
     const k = panoramaZones(v, q()).find((z) => z.key === 'k')!
-    expect(k.top.map((t) => t.id)).toEqual(['a0', 'a', 'orph'])
-    expect(k.inboxCount).toBe(1)
+    expect(k.top.map((t) => t.id)).toEqual(['i', 'a0', 'a', 'orph'])
+    expect(k).not.toHaveProperty('inboxCount')
+    expect(k.openCount).toBe(4)
     expect(k.subCount).toBe(2) // a1 + a1x 两层都数在「信息数字」里，但不做汇总
   })
   it('未分类 = thread 为空，或指向不存在主题的', () => {
@@ -99,7 +100,7 @@ describe('拖到别的主题区 = 换主题，整条下游链一起走', () => {
     expect(threadMovePlan(cyc, 'm', 'b')!.items.map((i) => i.id).sort()).toEqual(['m', 'n'])
   })
   it('thread 区收任何状态（含 done / doing），不收 dropped；zoneId 区分 group=null 与没分组', () => {
-    for (const s of ['inbox', 'todo', 'doing', 'blocked', 'done'] as const) expect(acceptsTask({ status: s }, zone('b'), null, '2026-12-14')).toBe(true)
+    for (const s of ['todo', 'doing', 'blocked', 'done'] as const) expect(acceptsTask({ status: s }, zone('b'), null, '2026-12-14')).toBe(true)
     expect(acceptsTask({ status: 'dropped' }, zone('b'), null, '2026-12-14')).toBe(false)
     expect(zoneId(zone(null))).not.toBe(zoneId({ kind: 'thread', doOn: null, scope: 's' }))
   })

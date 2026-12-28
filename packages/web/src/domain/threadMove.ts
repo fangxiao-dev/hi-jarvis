@@ -7,6 +7,7 @@ import { descendantsOf } from '@itinerary/schema/browser'
 import { fmtField } from './describe'
 import type { Patch } from './types'
 import type { View } from './view'
+import { plainTitle } from '@/lib/inlineMd'
 
 export interface ThreadMovePlan {
   items: { id: string; patch: Patch }[]
@@ -23,7 +24,7 @@ export function threadMovePlan(v: View, id: string, nv: string | null): ThreadMo
   const desc = descendantsOf(v.tasks, id).filter((x) => x.thread !== nv)
   const items = [{ id, patch: { thread: nv } as Patch }, ...desc.map((x) => ({ id: x.id, patch: { thread: nv } as Patch }))]
   const label = desc.length
-    ? `${t.title} · 主题 ${fmtField(v, 'thread', t.thread)} → ${fmtField(v, 'thread', nv)}（含 ${desc.length} 条子项）`
+    ? `${plainTitle(t.title)} · 主题 ${fmtField(v, 'thread', t.thread)} → ${fmtField(v, 'thread', nv)}（含 ${desc.length} 条子项）`
     : undefined
   return { items, label, followers: desc.length }
 }

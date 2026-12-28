@@ -50,10 +50,11 @@ export function ConnectionStatus() {
           aria-label={`连接状态：${look.label}。${text}`}
           data-testid="conn-status"
           data-phase={phase}
-          className={cn('ml-1.5 inline-flex cursor-default items-center gap-1 rounded-sm align-middle text-xs font-normal outline-none focus-visible:ring-1 focus-visible:ring-ring', look.text)}
+          className={cn('ml-1.5 inline-flex cursor-default items-center gap-1 rounded-sm align-middle max-[480px]:-my-2 max-[480px]:py-2 text-xs font-normal outline-none focus-visible:ring-1 focus-visible:ring-ring', look.text)}
         >
           <span className={cn('size-1.5 rounded-full', look.dot, look.pulse && 'animate-pulse')} aria-hidden />
-          {look.label}
+          {/* 手机宽度（<480）连接正常时只留圆点（文字在 aria-label / 悬停说明里）；一旦不正常，文字照常显示——断线必须看得见 */}
+          <span className={phase === 'connected' ? 'max-[480px]:sr-only' : undefined}>{look.label}</span>
         </span>
       </TooltipTrigger>
       <TooltipContent side="bottom" align="start" className="max-w-72 text-xs leading-relaxed">

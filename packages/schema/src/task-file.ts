@@ -16,8 +16,8 @@ export class TaskFileError extends Error {
   }
 }
 
-const KEYS = ['id', 'title', 'status', 'do_on', 'due', 'rank', 'thread', 'parent', 'links'] as const
-const OPTIONAL = new Set<string>(['do_on', 'due', 'thread', 'parent', 'links'])
+const KEYS = ['id', 'title', 'status', 'do_on', 'done_on', 'due', 'rank', 'thread', 'parent', 'links'] as const
+const OPTIONAL = new Set<string>(['do_on', 'done_on', 'due', 'thread', 'parent', 'links'])
 
 export type Parts = { doc: Document.Parsed; body: string }
 
@@ -102,7 +102,10 @@ export function serializeTask(task: Task, originalRaw?: string | null): string {
 
   for (const k of KEYS) {
     const v = next[k]
-    if (old && JSON.stringify(old[k]) === JSON.stringify(v)) continue
+    if (k === 'done_on' && v === undefined) { doc.delete(k); continue }
+    // 旧文件的 `status: inbox` 读出来已经是 todo（见 entities.ts），「没变」会让它原样留在磁盘上；这里认出来，顺手改成 todo（ADR-0013 的迁移，只在这个任务被写入时发生）。
+    const legacyOnDisk = k === 'status' && doc.get('status') === 'inbox'
+    if (old && !legacyOnDisk && JSON.stringify(old[k]) === JSON.stringify(v)) continue
     const existing = map.items.find((pair) => isScalar(pair.key) && pair.key.value === k)
     const hasComment = existing && [existing.key, existing.value].some((node) =>
       node && typeof node === 'object' && ('comment' in node && node.comment || 'commentBefore' in node && node.commentBefore))

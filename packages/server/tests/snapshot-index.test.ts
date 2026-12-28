@@ -6,7 +6,7 @@ import { COMMENTED, eventMd, start, taskMd, threadMd, waitFor, type Json } from 
 
 const BASE = {
   'tasks/t1--proposal.md': COMMENTED,
-  'tasks/t2--visa.md': taskMd('t2', { title: 'visa', status: 'inbox' }),
+  'tasks/t2--visa.md': taskMd('t2', { title: 'visa', status: 'doing' }),
   'threads/product.md': threadMd('product'),
   'events/e1--interview.md': eventMd('e1', '2026-12-20'),
 }
@@ -130,7 +130,7 @@ describe('坏文件：服务不崩，进 errors[]', () => {
 
   it('运行中：复制出一个同 id 文件（Obsidian 复制）→ 两者都 error；删掉副本 → 原文件恢复', async () => {
     const h = await start(BASE)
-    h.write('tasks/t2--visa 副本.md', taskMd('t2', { title: 'visa', status: 'inbox' }))
+    h.write('tasks/t2--visa 副本.md', taskMd('t2', { title: 'visa', status: 'doing' }))
     await waitFor(async () => (await h.snapshot()).errors.filter((e: Json) => e.kind === 'duplicate_id').length === 2, 5000, 'both dup')
     expect((await h.snapshot()).tasks.some((t: Json) => t.id === 't2')).toBe(false)
 
@@ -181,7 +181,7 @@ describe('ADR-0005：删掉 index.db 重启，所有数据一条不差', () => {
     const oldRev = await h.revOf('t2')
     await h.stop()
 
-    h.write('tasks/t2--visa.md', taskMd('t2', { title: '停机期间被改', status: 'inbox' }))
+    h.write('tasks/t2--visa.md', taskMd('t2', { title: '停机期间被改', status: 'doing' }))
     h.write('tasks/new.md', taskMd('new'))
     rmSync(h.abs('tasks/t1--proposal.md'))
 

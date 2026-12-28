@@ -20,6 +20,8 @@ export interface CreateServerOptions {
   rename?: RenameFn
   /** 默认 <vault>/.index/index.db */
   indexPath?: string
+  /** 额外放行的 Host/Origin 主机名（小写、不含端口）。默认空 = 只认回环。 */
+  allowedHosts?: string[]
 }
 
 export interface ServerHandle {
@@ -64,7 +66,7 @@ export async function createServer(opts: CreateServerOptions): Promise<ServerHan
 
   let closing: Promise<void> | undefined
   return {
-    app: buildApp(svc),
+    app: buildApp(svc, undefined, opts.allowedHosts),
     indexPath,
     close() {
       closing ??= (async () => {

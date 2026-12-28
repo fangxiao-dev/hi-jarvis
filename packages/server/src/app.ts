@@ -33,14 +33,16 @@ async function readJson(req: Request): Promise<{ ok: true; value: unknown } | { 
   }
 }
 
-export function buildApp(svc: Service, dist = webDist): Hono {
+export function buildApp(svc: Service, dist = webDist, allowedHosts: string[] = []): Hono {
   const app = new Hono()
+  const extra = new Set(allowedHosts.map((h) => h.toLowerCase()))
+  const hostOk = (hostHeader: string) => LOOPBACK_HOST.test(hostHeader) || extra.has(hostHeader.replace(/:\d+$/, '').toLowerCase())
 
   // 本服务没有认证，唯一的防线是「只服务本机页面」：Host / Origin 必须是回环地址（防 DNS rebinding 与跨站调用）。
   app.use('*', async (c, next) => {
     if (svc.closed) return fail(503, 'closing', '服务正在关闭')
     const host = c.req.header('host')
-    if (host && !LOOPBACK_HOST.test(host)) return fail(403, 'forbidden_host', `不接受 Host: ${host}`)
+    if (host && !hostOk(host)) return fail(403, 'forbidden_host', `不接受 Host: ${host}`)
     const origin = c.req.header('origin')
     if (origin) {
       let name = ''
@@ -49,7 +51,7 @@ export function buildApp(svc: Service, dist = webDist): Hono {
       } catch {
         /* name 留空 → 拒绝 */
       }
-      if (!LOOPBACK_NAME.has(name)) return fail(403, 'forbidden_origin', `不接受 Origin: ${origin}`)
+      if (!LOOPBACK_NAME.has(name) && !extra.has(name.toLowerCase())) return fail(403, 'forbidden_origin', `不接受 Origin: ${origin}`)
     }
     await next()
   })

@@ -159,15 +159,17 @@ describe('自动重编号：同一位置连插 100 次，每次真落盘', () =>
     expect(body.renumbered).toBeUndefined()
     expect(h.read('tasks/a--x.md')).toBe(before[0])
     expect(h.read('tasks/c--x.md')).toBe(before[2])
-    expect(h.read('tasks/b--x.md')).toBe(before[1].replace('status: todo', 'status: done'))
+    const done = h.read('tasks/b--x.md')
+    expect(done).toMatch(/done_on: \d{4}-\d{2}-\d{2}\n/)
+    expect(done.replace(/done_on: \d{4}-\d{2}-\d{2}\n/, '')).toBe(before[1].replace('status: todo', 'status: done'))
   })
 
-  it('新建时不给 rank（默认 0，inbox 里一堆 0 很正常）：并列不触发整组改写；显式写了并列的 rank 才触发', async () => {
+  it('新建时不给 rank（默认 0，do_on 为空的一堆 0 很正常）：并列不触发整组改写；显式写了并列的 rank 才触发', async () => {
     const h = await start({
       'tasks/a--x.md': taskMd('a', { rank: 0 }),
       'tasks/b--x.md': taskMd('b', { rank: 0 }),
     })
-    const r1 = await h.mutate([{ op: 'create', kind: 'task', entity: { id: 'c', title: 'c', status: 'inbox' } }])
+    const r1 = await h.mutate([{ op: 'create', kind: 'task', entity: { id: 'c', title: 'c' } }])
     expect(r1.body.results[0].ok).toBe(true)
     expect(r1.body.renumbered).toBeUndefined()
     expect(h.read('tasks/a--x.md')).toBe(taskMd('a', { rank: 0 }))

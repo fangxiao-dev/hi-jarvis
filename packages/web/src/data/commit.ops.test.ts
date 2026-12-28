@@ -33,14 +33,19 @@ beforeEach(async () => {
 })
 
 describe('create', () => {
+  it('带行内标记的标题：反馈记录里的标题是纯文本（toast / 抽屉读的就是它），落盘的仍是原文', async () => {
+    const rec = await createTask('改 `x` 的 **y**')
+    expect(rec!.items[0].title).toBe('改 x 的 y')
+    expect(server(rec!.items[0].id)!.data).toMatchObject({ title: '改 `x` 的 **y**' })
+  })
   it('乐观出现 → 落盘 → recs 有了 rev；默认值由 TaskSchema 补齐', async () => {
     const p = createTask('买牛奶')
     const optimistic = getDisplayedView().tasks.find((t) => t.title === '买牛奶')!
-    expect(optimistic).toMatchObject({ status: 'inbox', do_on: null, rank: 0, links: [], parent: null, notes: '' })
+    expect(optimistic).toMatchObject({ status: 'todo', do_on: null, rank: 0, links: [], parent: null, notes: '' })
     const rec = await p
     expect(rec!.items[0]).toMatchObject({ op: 'create', state: 'ok' })
     const id = rec!.items[0].id
-    expect(server(id)!.data).toMatchObject({ title: '买牛奶', status: 'inbox' })
+    expect(server(id)!.data).toMatchObject({ title: '买牛奶', status: 'todo' })
     expect(useSync.getState().recs.get(id)!.rev).toBe(rec!.items[0].newRev)
     expect(useSync.getState().pending).toHaveLength(0)
   })
@@ -88,11 +93,11 @@ describe('create', () => {
     const id = 't-chain1'
     const base = (await import('@itinerary/schema/browser')).TaskSchema.parse({ id, title: '链式' })
     const a = commit({ items: [{ op: 'create', kind: 'task', entity: base }] })
-    const b = commit({ items: [{ id, patch: { status: 'todo' } }] })
+    const b = commit({ items: [{ id, patch: { status: 'doing' } }] })
     const [ra, rb] = await Promise.all([a, b])
     expect(ra!.items[0].state).toBe('ok')
     expect(rb!.items[0].state).toBe('ok')
-    expect(server(id)!.data).toMatchObject({ status: 'todo' })
+    expect(server(id)!.data).toMatchObject({ status: 'doing' })
   })
 })
 
@@ -167,30 +172,30 @@ describe('drop', () => {
 describe('workspace 走 commit()', () => {
   const toggle = () =>
     updateWorkspace((c) => {
-      const w = c.columns[0].widgets[0]
+      const w = c.columns[1].widgets[0]
       if (w.groupBy) delete w.groupBy
       else w.groupBy = 'thread'
       return c
     }, '切换分组')
 
   it('乐观显示 → PUT → 确认；留下一条可撤销的记录', async () => {
-    expect(getDisplayedWorkspace()!.columns[0].widgets[0].groupBy).toBe('thread')
+    expect(getDisplayedWorkspace()!.columns[1].widgets[0].groupBy).toBe('thread')
     const p = toggle()
-    expect(getDisplayedWorkspace()!.columns[0].widgets[0].groupBy).toBeUndefined() // 乐观
-    expect(useSync.getState().workspace!.config.columns[0].widgets[0].groupBy).toBe('thread') // 已确认的还没变
+    expect(getDisplayedWorkspace()!.columns[1].widgets[0].groupBy).toBeUndefined() // 乐观
+    expect(useSync.getState().workspace!.config.columns[1].widgets[0].groupBy).toBe('thread') // 已确认的还没变
     const rec = await p
     expect(rec!.items[0]).toMatchObject({ op: 'workspace', state: 'ok' })
     expect(rec!.items[0].diff[0]).toMatch(/分组 thread → 无/)
-    expect(useSync.getState().workspace!.config.columns[0].widgets[0].groupBy).toBeUndefined()
+    expect(useSync.getState().workspace!.config.columns[1].widgets[0].groupBy).toBeUndefined()
     expect(rec!.undoable).toBe(true)
   })
 
   it('撤销：把旧布局 PUT 回去', async () => {
     const rec = (await toggle())!
     await undoRecord(rec.id)
-    expect(getDisplayedWorkspace()!.columns[0].widgets[0].groupBy).toBe('thread')
+    expect(getDisplayedWorkspace()!.columns[1].widgets[0].groupBy).toBe('thread')
     const snap = await adapter.getSnapshot()
-    expect(snap.workspace.config.columns[0].widgets[0].groupBy).toBe('thread')
+    expect(snap.workspace.config.columns[1].widgets[0].groupBy).toBe('thread')
     expect(useFeedback.getState().records.find((r) => r.id === rec.id)!.items[0].state).toBe('undone')
   })
 
@@ -210,14 +215,14 @@ describe('workspace 走 commit()', () => {
     const rec = await toggle() // 我们手里还是旧 rev
     expect(rec!.items[0].state).toBe('stale')
     expect(getDisplayedWorkspace()!.breakpoint).toBe(999)
-    expect(getDisplayedWorkspace()!.columns[0].widgets[0].groupBy).toBe('thread') // 我们的改动没写进去
+    expect(getDisplayedWorkspace()!.columns[1].widgets[0].groupBy).toBe('thread') // 我们的改动没写进去
   })
 
   it('传输失败：布局回滚', async () => {
     const spy = vi.spyOn(adapter, 'putWorkspace').mockRejectedValue(new Error('boom'))
     const rec = await toggle()
     expect(rec!.items[0].state).toBe('failed')
-    expect(getDisplayedWorkspace()!.columns[0].widgets[0].groupBy).toBe('thread')
+    expect(getDisplayedWorkspace()!.columns[1].widgets[0].groupBy).toBe('thread')
     expect(resync).toHaveBeenCalled()
     spy.mockRestore()
   })

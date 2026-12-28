@@ -16,7 +16,7 @@ export function ThreadDot({ thread, className }: { thread: Thread | null | undef
 export function ThreadLabel({ thread, className }: { thread: Thread | null | undefined; className?: string }) {
   return (
     <span
-      className={cn('inline-flex max-w-[11em] min-w-0 items-center gap-1 text-xs', thread ? 'text-dim' : 'text-faint', className)}
+      className={cn('inline-flex max-w-[11em] min-w-0 items-center gap-1 text-2xs', thread ? 'text-dim' : 'text-faint', className)}
       title={thread ? thread.title : '未分类 · 没有主题'}
     >
       <ThreadDot thread={thread} />
